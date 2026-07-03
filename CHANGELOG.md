@@ -5,6 +5,44 @@ fixed version across all `@signoff/*` packages and the desktop app. Format based
 on [Keep a Changelog](https://keepachangelog.com/); versioning is pre-1.0 semver
 (minor = features, patch = fixes).
 
+## [0.2.1] — 2026-07-03
+
+Governance, observability, and release-engineering release. All changes are
+additive and backward-compatible with 0.2.0 vaults.
+
+### Added
+- **Session audit log** — an append-only, metadata-only trail of gate decisions and
+  state-changing MCP calls (who, which feature/repo, allow|block, when — never
+  prompt text or file contents). Stored per-writer-per-day in the vault
+  (`audit/*.jsonl`), batch-committed on sync, and viewable in a read-only Audit tab
+  in the desktop Inspector. Recorders are fail-open: an audit failure can never
+  change a gate outcome or fail a tool call. (#32)
+- **Org monitoring & unified report** — `@signoff/report` can now fuse local vault
+  data (approvals + the audit log) with Anthropic org data (Claude Code Analytics +
+  the Compliance Activity Feed) into one Markdown/CSV report, keyed on actor email +
+  date. Adapters run over an injected fetch (no network in tests); gated on an
+  `ANTHROPIC_ADMIN_KEY` env var and degrading gracefully to a local-only report when
+  it is absent. (#33)
+- **In-app installer** — one-click, self-contained Claude Code setup from the desktop
+  app: bundles the MCP server + gate hook as standalone ESM tools and wires
+  `.claude/settings.json`, with no npm required. (#31)
+- **End-user Operation Guide** — a 13-chapter guide under `docs/guide/`. (#27)
+- **Continuous integration** — a CI workflow (typecheck + full test suite on every
+  PR and push to main) and a tag-triggered release workflow that builds the desktop
+  dmg and publishes a GitHub Release. (#34, #35)
+
+### Changed
+- **Reviewer app redesign** — reworked Inspector, inline commenting, and sync fixes
+  (#29); a wider left sidebar with a review-queue meter, recents switcher, and panel
+  toggles (#36); a larger sidebar logo (#30); folder grouping with per-type document
+  icons.
+
+### Fixed
+- `bundle:tools` now runs before the desktop main-process tests, so the bundled-tool
+  smoke tests pass on a clean checkout instead of only when stale artifacts linger.
+- CI configures a git identity so the vault-fixture tests (which commit into real
+  vault repos) succeed on fresh runners.
+
 ## [0.2.0] — 2026-07-01
 
 A large feature release: the approval model gained policy, risk-scaling, and new

@@ -1,6 +1,6 @@
 {
   "name": "@signoff/ci",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "SignOff CI check — fails a PR unless its feature's plan is approved in the vault",
   "type": "module",
   "main": "dist/cli.js",
@@ -15,7 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest"
   },
-  "dependencies": { "@signoff/vault-core": "^0.2.0" },
+  "dependencies": { "@signoff/vault-core": "^0.2.1" },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsx": "^4.19.2",
