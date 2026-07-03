@@ -15,10 +15,11 @@ Download the latest installer from the [Releases](https://github.com/adhiraj4ai/
 | Platform | File |
 |---|---|
 | macOS (Apple Silicon) | `SignOff-<version>-arm64.dmg` |
-| Windows (x64) | `SignOff-Setup-<version>.exe` |
-| Linux (x64) | `SignOff-<version>.AppImage` or `SignOff_<version>_amd64.deb` |
+| macOS (Intel) | `SignOff-<version>-x64.dmg` |
+| Windows (x64) | `SignOff-<version>-x64.exe` |
+| Linux (x64) | `SignOff-<version>-x64.AppImage` or a `.deb` package |
 
-> Note: Builds are not yet code-signed. On macOS, right-click → **Open** the first time. On Windows, click **More info → Run anyway** past SmartScreen.
+> Note: builds are not code signed yet. On macOS, right click and choose **Open** the first time. On Windows, choose **More info** then **Run anyway** past SmartScreen.
 
 ## Initialize or open a vault
 

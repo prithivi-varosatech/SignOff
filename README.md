@@ -75,15 +75,16 @@ For enforcement that an agent cannot bypass, add the required CI check. See [`do
 
 ## Install
 
-Download the desktop app from the [**Releases**](https://github.com/adhiraj4ai/signoff/releases) page. Each tagged release publishes a macOS build automatically:
+Download the desktop app from the [**Releases**](https://github.com/adhiraj4ai/signoff/releases) page. Each tagged release builds and attaches installers for all three platforms automatically:
 
 | Platform | File |
 |---|---|
 | **macOS** (Apple Silicon) | `SignOff-<version>-arm64.dmg` |
+| **macOS** (Intel) | `SignOff-<version>-x64.dmg` |
+| **Windows** (x64) | `SignOff-<version>-x64.exe` |
+| **Linux** (x64) | `SignOff-<version>-x64.AppImage` or a `.deb` package |
 
-Windows and Linux builds are produced on demand with electron-builder (see below); they are not attached to every release yet.
-
-> Builds are not code signed yet. On macOS, right click and choose **Open** the first time.
+> Builds are not code signed yet. On macOS, right click and choose **Open** the first time. On Windows, choose **More info** then **Run anyway** past SmartScreen.
 
 ## Develop
 

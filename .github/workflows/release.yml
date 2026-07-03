@@ -1,38 +1,40 @@
 name: Release
 
 # Tag a release commit (e.g. `git tag v0.3.0 && git push --tags`) to build the
-# desktop dmg and publish a GitHub Release. npm publishing of the libraries is
-# intentionally NOT automated here — publish those manually (`npm login` then
-# `npm publish -w @signoff/<pkg>`) when you're ready.
+# desktop installers for macOS, Windows, and Linux and publish a GitHub Release.
+# npm publishing of the libraries is intentionally NOT automated here; publish
+# those manually (`npm login` then `npm publish -w @signoff/<pkg>`) when ready.
 on:
   push:
     tags: ["v*"]
+  # Manual run: publish installers under an existing tag (for example to add
+  # platforms to a release that was cut before this matrix existed). Builds from
+  # the selected branch; the version in package.json determines the file names.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish under (e.g. v0.2.1)
+        required: true
+        type: string
 
 permissions:
-  contents: write # create the GitHub Release
+  contents: write # create or update the GitHub Release
 
 jobs:
-  release:
-    # macOS runner: electron-builder produces the .dmg on macOS.
-    runs-on: macos-latest
+  # Gate the release on a clean typecheck + full test suite, once.
+  verify:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
           cache: npm
-
-      - name: Install
-        run: npm ci
-
-      # Tests create real vaults via VaultManager.create(), which git-commits into
-      # them; a fresh runner has no git identity. Test-fixture identity only.
+      - run: npm ci
       - name: Configure git identity (test fixtures commit to real vault repos)
         run: |
           git config --global user.email "ci@signoff.local"
           git config --global user.name "SignOff CI"
-
       - name: Build libraries
         run: >-
           npm run build
@@ -41,17 +43,78 @@ jobs:
           --workspace @signoff/mcp-server
           --workspace @signoff/report
           --workspace @signoff/ci
+      - run: npm run typecheck
+      - run: npm test
 
-      - name: Typecheck
-        run: npm run typecheck
+  # Build the platform installers natively, one runner per OS.
+  build:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            targets: "--mac dmg --arm64 --x64"
+          - os: windows-latest
+            targets: "--win nsis"
+          - os: ubuntu-latest
+            targets: "--linux AppImage deb"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+        shell: bash
+      - name: Build libraries
+        shell: bash
+        run: >-
+          npm run build
+          --workspace @signoff/vault-core
+          --workspace @signoff/superpowers-hook
+          --workspace @signoff/mcp-server
+          --workspace @signoff/report
+          --workspace @signoff/ci
+      - name: Build desktop app (bundles tools + electron-vite)
+        shell: bash
+        run: npm run build --workspace @signoff/desktop
+      - name: Package installer(s)
+        shell: bash
+        working-directory: apps/desktop
+        run: npx --yes electron-builder@26 ${{ matrix.targets }}
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
 
-      - name: Test
-        run: npm test
-
-      - name: Build desktop dmg
-        run: npm run build:installer --workspace @signoff/desktop
-
-      - name: Create GitHub Release
+  # Collect every platform's artifacts and publish one GitHub Release.
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4 # gives gh the repo context
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Publish installers to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" --generate-notes --title "${GITHUB_REF_NAME}" apps/desktop/release/*.dmg
+          # On a tag push this is the tag; on a manual run it is the input tag.
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists; uploading installers (clobbering same-named assets)."
+            gh release upload "$TAG" installers/* --clobber
+          else
+            echo "Release $TAG does not exist; creating it."
+            gh release create "$TAG" --generate-notes --title "$TAG" installers/*
+          fi
