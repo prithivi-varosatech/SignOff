@@ -24,6 +24,16 @@ jobs:
       - name: Install
         run: npm ci
 
+      # Tests create real vaults via VaultManager.create(), which git-commits into
+      # them. A fresh runner has no git identity, so the committer would be unknown
+      # and every commit-making test fails ("Committer identity unknown"). This is a
+      # test-fixture identity only — production commits still resolve the human's
+      # real git identity.
+      - name: Configure git identity (test fixtures commit to real vault repos)
+        run: |
+          git config --global user.email "ci@signoff.local"
+          git config --global user.name "SignOff CI"
+
       # The libraries resolve @signoff/vault-core (and each other) via their
       # published entry points (dist/), so tsc and cross-package test imports
       # need dist present. Build the libs first; the desktop app's heavier
