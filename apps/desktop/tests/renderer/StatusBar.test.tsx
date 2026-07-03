@@ -62,7 +62,7 @@ describe('StatusBar consolidated git cluster', () => {
     expect(screen.queryByText('History')).toBeNull()
     expect(screen.queryByText('Contribute')).toBeNull()
     // synced + clean → repo name, no attention chip
-    expect(screen.getByText('org/proj')).toBeInTheDocument()
+    expect(await screen.findByText('org/proj')).toBeInTheDocument()
   })
 
   it('flags "Publish" when a remote exists but the branch has no upstream', async () => {
