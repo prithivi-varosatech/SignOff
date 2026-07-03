@@ -82,7 +82,7 @@ Download the desktop app from the [**Releases**](https://github.com/adhiraj4ai/s
 | **macOS** (Apple Silicon) | `SignOff-<version>-arm64.dmg` |
 | **macOS** (Intel) | `SignOff-<version>-x64.dmg` |
 | **Windows** (x64) | `SignOff-<version>-x64.exe` |
-| **Linux** (x64) | `SignOff-<version>-x64.AppImage` or a `.deb` package |
+| **Linux** (x64) | `SignOff-<version>-x86_64.AppImage` or `SignOff-<version>-amd64.deb` |
 
 > Builds are not code signed yet. On macOS, right click and choose **Open** the first time. On Windows, choose **More info** then **Run anyway** past SmartScreen.
 
