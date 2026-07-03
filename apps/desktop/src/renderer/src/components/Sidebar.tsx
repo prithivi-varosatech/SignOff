@@ -1,9 +1,10 @@
-import React, { useState } from 'react'
-import type { FeatureEntry, ApprovalStatus, Category } from '@shared/ipc-types'
+import React, { useEffect, useRef, useState } from 'react'
+import type { FeatureEntry, ApprovalStatus, VaultInfo } from '@shared/ipc-types'
 import { Logo } from './Logo.js'
 import { humanizeFeature } from '../lib/feature.js'
 import { CategorySwatch } from './CategorySwatch.js'
 import { DocTypeIcon } from './DocTypeIcon.js'
+import { AUTO_SYNC_OPTIONS } from '../hooks/useAutoSync'
 import {
   groupByCategory,
   groupByFolder,
@@ -19,17 +20,23 @@ type StatusFilter = ApprovalStatus | 'all'
 
 interface Props {
   vaultName: string
+  /** Path of the current vault — marks the active entry in the switcher. */
+  vaultPath?: string
   features: FeatureEntry[]
   selected: { feature: string } | null
   onSelect: (feature: string, type?: DocType) => void
   onSync: () => void
+  /** Opens a recent project directly from the switcher dropdown. */
+  onOpenVault?: (path: string, name: string) => void
+  /** Routes to the full project home (Open / New / Clone). */
   onSwitchVault?: () => void
   /** True for features that arrived since the vault was last seen and haven't been opened. */
   isNew?: (feature: string) => boolean
-  /** Opens the category-management modal (wired by App). */
-  onManageCategories?: () => void
-  /** All categories defined in the vault — used for the footer count. */
-  categories?: Category[]
+  /** Appearance + auto-sync settings, shown in the header settings popover. */
+  theme: 'light' | 'dark'
+  onSetTheme: (t: 'light' | 'dark') => void
+  autoSyncMs: number
+  onSetAutoSync: (ms: number) => void
 }
 
 /** Solid dot color for a status (used in filter chips + group headers). */
@@ -70,19 +77,79 @@ function primaryStatus(f: FeatureEntry): ApprovalStatus {
 
 export function Sidebar({
   vaultName,
+  vaultPath,
   features,
   selected,
   onSelect,
   onSync,
+  onOpenVault,
   onSwitchVault,
   isNew,
-  onManageCategories,
-  categories,
+  theme,
+  onSetTheme,
+  autoSyncMs,
+  onSetAutoSync,
 }: Props): React.ReactElement {
   const [groupBy, setGroupBy] = useState<GroupBy>('status')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [activeTags, setActiveTags] = useState<string[]>([])
+
+  // Project switcher dropdown: recent projects + a route to the New/Open/Clone home.
+  const [switcherOpen, setSwitcherOpen] = useState(false)
+  const [recents, setRecents] = useState<VaultInfo[] | null>(null)
+  const switcherRef = useRef<HTMLDivElement>(null)
+
+  // Settings popover (theme + auto-sync), anchored beside the project selector.
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsRef = useRef<HTMLDivElement>(null)
+  const autoLabel = AUTO_SYNC_OPTIONS.find((o) => o.ms === autoSyncMs)?.label ?? 'Off'
+
+  // Load the recent-projects list the first time the switcher is opened.
+  useEffect(() => {
+    if (!switcherOpen || recents !== null) return
+    window.signoff.vault
+      .list()
+      .then(setRecents)
+      .catch(() => setRecents([]))
+  }, [switcherOpen, recents])
+
+  // Close the switcher dropdown on outside click or Escape.
+  useEffect(() => {
+    if (!switcherOpen) return
+    const onDown = (e: MouseEvent): void => {
+      if (switcherRef.current && !switcherRef.current.contains(e.target as Node)) setSwitcherOpen(false)
+    }
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setSwitcherOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [switcherOpen])
+
+  // Close the settings popover on outside click or Escape.
+  useEffect(() => {
+    if (!settingsOpen) return
+    const onDown = (e: MouseEvent): void => {
+      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) setSettingsOpen(false)
+    }
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setSettingsOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [settingsOpen])
+
+  // Up to five most-recent projects, current one first if present.
+  const recentProjects = (recents ?? []).slice(0, 5)
 
   // Per-vault collapsed folder set; folders default to expanded. Persisted so a
   // reviewer's collapsed sections survive reloads and vault switches.
@@ -118,6 +185,13 @@ export function Sidebar({
     not_found: 0,
   }
 
+  // Features whose most-urgent doc still awaits the reviewer — the queue headline.
+  // Uses primaryStatus so a feature is counted once, not once per actionable doc.
+  const needsReview = features.filter((f) => {
+    const p = primaryStatus(f)
+    return p === 'rejected' || p === 'in_review' || p === 'pending'
+  }).length
+
   const q = query.trim().toLowerCase()
   const filtered = features.filter(
     (f) =>
@@ -126,12 +200,6 @@ export function Sidebar({
       (q === '' || f.name.toLowerCase().includes(q) || humanizeFeature(f.name).toLowerCase().includes(q))
   )
   const filtering = q !== '' || statusFilter !== 'all' || activeTags.length > 0
-
-  // Count of categories for the footer button. Prefer the explicit prop; if it is
-  // absent, fall back to counting the distinct categories present on features.
-  const categoryCount =
-    categories?.length ??
-    new Set(features.map((f) => f.category?.id).filter((id): id is string => id != null)).size
 
   function featureRow(f: FeatureEntry): React.ReactElement {
     const isSelected = selected?.feature === f.name
@@ -226,46 +294,187 @@ export function Sidebar({
     }`
 
   return (
-    <aside className="w-60 min-w-60 bg-rail text-railfg flex flex-col h-full select-none">
-      {/* Brand — logo + wordmark, above the project name */}
-      <div className="px-3 pt-3.5 pb-1.5 flex items-center gap-2">
-        <Logo size={36} className="shrink-0" />
-        <span
-          className="text-railfg/90 leading-none"
-          style={{ fontFamily: "'SignPainter', 'SignPainter-HouseScript', 'Brush Script MT', cursive", fontWeight: 700, fontSize: '24px' }}
-        >
-          SignOff
-        </span>
-      </div>
-      <header className="h-12 px-2.5 flex items-center justify-between gap-1 border-b border-railfg/[0.08]">
-        <button
-          onClick={onSwitchVault}
-          title="Switch project"
-          className="group flex items-center gap-2 min-w-0 px-1.5 py-1 rounded-md hover:bg-railfg/[0.08] transition-colors"
-        >
-          <span className="font-semibold text-[13px] text-railfg/95 truncate" title={vaultName}>
-            {vaultName}
+    <aside className="w-[336px] min-w-[336px] bg-rail text-railfg flex flex-col h-full select-none">
+      {/* Brand — logo + wordmark */}
+      <div className="px-4 pt-4 pb-3 border-b border-railfg/[0.08]">
+        <div className="flex items-center gap-2.5">
+          <Logo size={34} className="shrink-0" />
+          <span
+            className="text-railfg/90 leading-none"
+            style={{ fontFamily: "'SignPainter', 'SignPainter-HouseScript', 'Brush Script MT', cursive", fontWeight: 700, fontSize: '26px' }}
+          >
+            SignOff
           </span>
-          <svg viewBox="0 0 12 12" className="w-3 h-3 text-railfg/30 group-hover:text-railfg/60 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="M3 4.5l3 3 3-3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <button
-          onClick={onSync}
-          title="Pull the latest documents from the vault"
-          className="text-[11px] font-medium text-railfg/45 hover:text-railfg transition-colors px-2 py-1 rounded-md hover:bg-railfg/[0.08] shrink-0"
-        >
-          Sync
-        </button>
-      </header>
+        </div>
+
+        {/* Project row — switcher with pull-latest + settings to its right */}
+        <div className="mt-3 flex items-stretch gap-1.5">
+          <div ref={switcherRef} className="relative flex-1 min-w-0">
+            <button
+              onClick={() => setSwitcherOpen((o) => !o)}
+              title="Switch project"
+              aria-haspopup="menu"
+              aria-expanded={switcherOpen}
+              className="group w-full h-full flex items-center gap-2 rounded-lg border border-railfg/[0.08] bg-railfg/[0.04] px-2.5 py-2 text-left transition-colors hover:bg-railfg/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
+            >
+            <span className="min-w-0 flex-1">
+              <span className="block text-[10.5px] font-medium text-railfg/40 leading-none mb-1">
+                Project
+              </span>
+              <span className="block font-semibold text-[13.5px] text-railfg/95 truncate leading-none" title={vaultName}>
+                {vaultName}
+              </span>
+            </span>
+            <svg
+              viewBox="0 0 12 12"
+              className={`w-3.5 h-3.5 text-railfg/30 group-hover:text-railfg/60 shrink-0 transition-transform ${switcherOpen ? 'rotate-180' : ''}`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+
+          {switcherOpen && (
+            <div
+              role="menu"
+              className="absolute z-30 left-0 right-0 mt-1.5 rounded-xl border border-border bg-surface shadow-panel overflow-hidden py-1"
+            >
+              <p className="px-3 pt-1.5 pb-1 text-[10.5px] font-semibold text-muted">Recent projects</p>
+              {recents === null ? (
+                <p className="px-3 py-2 text-[12px] text-muted">Loading…</p>
+              ) : recentProjects.length === 0 ? (
+                <p className="px-3 py-2 text-[12px] text-muted">No recent projects.</p>
+              ) : (
+                recentProjects.map((v) => {
+                  const isCurrent = v.path === vaultPath
+                  return (
+                    <button
+                      key={v.path}
+                      role="menuitem"
+                      onClick={() => {
+                        setSwitcherOpen(false)
+                        if (!isCurrent) onOpenVault?.(v.path, v.name)
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-1.5 text-left hover:bg-app transition-colors focus-visible:outline-none focus-visible:bg-app"
+                    >
+                      <span className="grid place-items-center w-7 h-7 rounded-lg bg-iris-soft text-iris text-[12px] font-semibold shrink-0">
+                        {v.name.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-medium text-fg truncate">{v.name}</span>
+                        <span className="block text-[11px] text-fg/40 truncate">{v.path}</span>
+                      </span>
+                      {isCurrent && (
+                        <svg viewBox="0 0 16 16" className="w-3.5 h-3.5 text-iris shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M3.5 8.5l3 3 6-7" />
+                        </svg>
+                      )}
+                    </button>
+                  )
+                })
+              )}
+              <div className="my-1 h-px bg-border" />
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setSwitcherOpen(false)
+                  onSwitchVault?.()
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 text-left hover:bg-app transition-colors focus-visible:outline-none focus-visible:bg-app"
+              >
+                <span className="grid place-items-center w-7 h-7 rounded-lg bg-iris/15 text-iris shrink-0">
+                  <svg viewBox="0 0 16 16" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M8 3.5v9M3.5 8h9" />
+                  </svg>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-medium text-fg">New project</span>
+                  <span className="block text-[11px] text-fg/40">Open, set up, or clone a vault</span>
+                </span>
+              </button>
+            </div>
+          )}
+          </div>
+
+          {/* Pull latest */}
+          <button
+            onClick={onSync}
+            title="Pull the latest documents from the vault"
+            aria-label="Pull latest"
+            className="shrink-0 self-stretch w-9 grid place-items-center rounded-lg border border-railfg/[0.08] bg-railfg/[0.04] text-railfg/45 hover:text-railfg hover:bg-railfg/[0.07] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
+          >
+            <svg viewBox="0 0 16 16" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" strokeLinecap="round" />
+              <path d="M12.5 1.8v2.7H9.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+
+          {/* Settings — appearance + auto-sync */}
+          <div ref={settingsRef} className="relative shrink-0">
+            <button
+              onClick={() => setSettingsOpen((o) => !o)}
+              title="Settings"
+              aria-label="Settings"
+              aria-haspopup="menu"
+              aria-expanded={settingsOpen}
+              className="w-9 h-full self-stretch grid place-items-center rounded-lg border border-railfg/[0.08] bg-railfg/[0.04] text-railfg/45 hover:text-railfg hover:bg-railfg/[0.07] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
+            >
+              <svg viewBox="0 0 16 16" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.3">
+                <circle cx="8" cy="8" r="2" />
+                <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M13 3l-1.4 1.4M4.4 11.6L3 13" strokeLinecap="round" />
+              </svg>
+            </button>
+
+            {settingsOpen && (
+              <div
+                role="menu"
+                className="absolute z-30 right-0 mt-1.5 w-56 rounded-xl border border-border bg-surface shadow-panel p-3 text-fg"
+              >
+                <p className="text-[11px] font-semibold text-muted">Theme</p>
+                <div className="mt-1.5 mb-3 flex gap-1 rounded-lg border border-border bg-app p-1">
+                  {(['light', 'dark'] as const).map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => onSetTheme(t)}
+                      className={`flex-1 capitalize rounded-md px-2 py-1 text-[12px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40 ${
+                        theme === t ? 'bg-surface text-iris-ink font-semibold shadow-sm' : 'text-muted hover:text-fg'
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] font-semibold text-muted">Auto-sync with git</p>
+                <div className="mt-1.5 flex flex-col gap-0.5">
+                  {AUTO_SYNC_OPTIONS.map((o) => (
+                    <button
+                      key={o.ms}
+                      onClick={() => onSetAutoSync(o.ms)}
+                      className={`flex items-center gap-2 px-2 py-1 rounded-md text-[12px] text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40 ${
+                        o.ms === autoSyncMs ? 'bg-iris-soft text-iris-ink font-semibold' : 'text-fg/70 hover:bg-app'
+                      }`}
+                    >
+                      <span className="w-3 text-iris">{o.ms === autoSyncMs ? '✓' : ''}</span>
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-faint mt-2">Currently: {autoLabel}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
 
       {features.length > 0 && (
-        <div className="px-3 pt-3 pb-2 border-b border-railfg/[0.06] space-y-2.5">
+        <div className="px-4 pt-3 pb-3 border-b border-railfg/[0.06] space-y-3">
           {/* Search — the primary finder when there are hundreds of features */}
           <div className="relative">
             <svg
               viewBox="0 0 16 16"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-railfg/35 pointer-events-none"
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-railfg/35 pointer-events-none"
               fill="none"
               stroke="currentColor"
               strokeWidth="1.4"
@@ -279,13 +488,13 @@ export function Sidebar({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Find a feature…"
-              className="w-full rounded-md bg-railfg/[0.07] text-railfg placeholder:text-railfg/35 text-[12.5px] pl-8 pr-7 py-1.5 focus:outline-none focus:bg-railfg/[0.1] focus-visible:ring-2 focus-visible:ring-iris/40 transition-colors"
+              className="w-full rounded-lg bg-railfg/[0.06] text-railfg placeholder:text-railfg/35 text-[13px] pl-9 pr-8 py-2 focus:outline-none focus:bg-railfg/[0.09] focus-visible:ring-2 focus-visible:ring-iris/40 transition-colors"
             />
             {query && (
               <button
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 grid place-items-center rounded text-railfg/40 hover:text-railfg hover:bg-railfg/10 transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 grid place-items-center rounded text-railfg/40 hover:text-railfg hover:bg-railfg/10 transition-colors"
               >
                 <svg viewBox="0 0 12 12" className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth="1.5">
                   <path d="M2 2l8 8M10 2l-8 8" strokeLinecap="round" />
@@ -294,38 +503,12 @@ export function Sidebar({
             )}
           </div>
 
-          {/* Status filters with live counts — jump straight to what needs action */}
-          <div className="flex flex-wrap gap-1">
-            {FILTERS.map((f) => {
-              const active = statusFilter === f.key
-              return (
-                <button
-                  key={f.key}
-                  onClick={() => setStatusFilter(f.key)}
-                  className={`flex items-center gap-1.5 text-[11px] font-medium pl-1.5 pr-2 py-1 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40 ${
-                    active
-                      ? 'bg-iris text-white'
-                      : 'text-railfg/45 hover:bg-railfg/[0.06] hover:text-railfg/80'
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      active ? 'bg-white/80' : f.key === 'all' ? 'bg-railfg/40' : statusDot(f.key)
-                    }`}
-                  />
-                  {f.label}
-                  <span className={active ? 'text-white/70' : 'text-railfg/30'}>{counts[f.key]}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Arrange-by segmented control */}
-          <div className="space-y-1.5">
-            <span className="block font-mono text-[10.5px] font-semibold tracking-wide text-railfg/40">
-              Arrange by
+          {/* Group control — arrange the list; label sits inline with the switch */}
+          <div className="flex items-center gap-2.5">
+            <span className="text-[11px] font-semibold text-railfg/45 shrink-0">
+              Group
             </span>
-            <div className="flex items-center gap-1 bg-railfg/[0.06] p-1 rounded-lg">
+            <div className="flex-1 flex items-center gap-1 bg-railfg/[0.06] p-1 rounded-lg">
               <button onClick={() => setGroupBy('status')} className={tabClass(groupBy === 'status')}>
                 Status
               </button>
@@ -341,7 +524,7 @@ export function Sidebar({
           {/* Tag filter — narrow the list to features carrying every selected tag */}
           {allTags(features).length > 0 && (
             <div className="space-y-1.5">
-              <span className="block font-mono text-[10.5px] font-semibold tracking-wide text-railfg/40">
+              <span className="block text-[11px] font-semibold text-railfg/45">
                 Tags
               </span>
               <div className="flex flex-wrap gap-1">
@@ -369,7 +552,7 @@ export function Sidebar({
         </div>
       )}
 
-      <nav className="flex-1 overflow-y-auto px-2 pb-3 pt-2">
+      <nav className="flex-1 overflow-y-auto px-2.5 pb-3 pt-3">
         {features.length === 0 && (
           <p className="text-[12px] leading-relaxed text-railfg/35 px-3 py-2">
             No features yet. They appear here once Claude publishes a spec or plan.
@@ -392,7 +575,7 @@ export function Sidebar({
         )}
 
         {filtering && filtered.length > 0 && (
-          <p className="font-mono text-[10px] tracking-wide text-railfg/35 px-3 pb-1.5">
+          <p className="text-[11px] text-railfg/40 px-3 pb-1.5">
             {filtered.length} {filtered.length === 1 ? 'result' : 'results'}
           </p>
         )}
@@ -402,12 +585,15 @@ export function Sidebar({
             const group = filtered.filter((f) => primaryStatus(f) === s)
             if (group.length === 0) return null
             return (
-              <div key={s} className="mb-3">
-                <p className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold tracking-wide text-railfg/40 px-3 mb-1">
+              <div key={s} className="mb-4">
+                <div className="flex items-center gap-2 px-3 mb-1.5">
                   <span className={`w-1.5 h-1.5 rounded-full ${statusDot(s)}`} />
-                  {statusLabel(s)}
-                  <span className="ml-1 text-railfg/25 tracking-normal">{group.length}</span>
-                </p>
+                  <span className="text-[11.5px] font-semibold text-railfg/55">
+                    {statusLabel(s)}
+                  </span>
+                  <span className="flex-1 h-px bg-railfg/[0.08]" />
+                  <span className="text-[11px] text-railfg/35 tabular-nums">{group.length}</span>
+                </div>
                 {group.map((f) => featureRow(f))}
               </div>
             )
@@ -415,16 +601,19 @@ export function Sidebar({
 
         {groupBy === 'category' &&
           groupByCategory(filtered).map((g) => (
-            <div key={g.category?.id ?? '__uncategorized'} className="mb-3">
-              <p className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold tracking-wide text-railfg/40 px-3 mb-1">
+            <div key={g.category?.id ?? '__uncategorized'} className="mb-4">
+              <div className="flex items-center gap-2 px-3 mb-1.5">
                 {g.category ? (
                   <CategorySwatch color={g.category.color} />
                 ) : (
                   <span className="w-2 h-2 rounded-full bg-railfg/20" />
                 )}
-                {g.category?.name ?? 'Uncategorized'}
-                <span className="ml-1 text-railfg/25 tracking-normal">{g.features.length}</span>
-              </p>
+                <span className="text-[11.5px] font-semibold text-railfg/55 truncate">
+                  {g.category?.name ?? 'Uncategorized'}
+                </span>
+                <span className="flex-1 h-px bg-railfg/[0.08]" />
+                <span className="text-[11px] text-railfg/35 tabular-nums">{g.features.length}</span>
+              </div>
               {g.features.map((f) => featureRow(f))}
             </div>
           ))}
@@ -433,23 +622,26 @@ export function Sidebar({
           groupByFolder(filtered).map((g) => {
             const collapsed = collapsedFolders.has(g.folder)
             return (
-              <div key={g.folder} className="mb-3">
+              <div key={g.folder} className="mb-4">
                 <button
                   onClick={() => toggleFolder(g.folder)}
                   aria-expanded={!collapsed}
-                  className="w-full flex items-center gap-1.5 font-mono text-[10.5px] font-semibold tracking-wide text-railfg/40 hover:text-railfg/70 px-3 mb-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40 rounded"
+                  className="group w-full flex items-center gap-2 px-3 mb-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40 rounded"
                 >
                   <svg
                     viewBox="0 0 12 12"
-                    className={`w-2.5 h-2.5 shrink-0 transition-transform ${collapsed ? '-rotate-90' : ''}`}
+                    className={`w-2.5 h-2.5 shrink-0 text-railfg/35 group-hover:text-railfg/60 transition-transform ${collapsed ? '-rotate-90' : ''}`}
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="1.5"
                   >
                     <path d="M3 4.5l3 3 3-3" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
-                  <span className="truncate">{g.folder}</span>
-                  <span className="ml-1 text-railfg/25 tracking-normal">{g.docs.length}</span>
+                  <span className="text-[11.5px] font-semibold text-railfg/55 group-hover:text-railfg/75 truncate">
+                    {g.folder.charAt(0).toUpperCase() + g.folder.slice(1)}
+                  </span>
+                  <span className="flex-1 h-px bg-railfg/[0.08]" />
+                  <span className="text-[11px] text-railfg/35 tabular-nums">{g.docs.length}</span>
                 </button>
                 {!collapsed && g.docs.map((d) => docRow(d.feature, d.type, d.status))}
               </div>
@@ -457,33 +649,48 @@ export function Sidebar({
           })}
       </nav>
 
-      <footer className="border-t border-railfg/[0.08]">
-        {onManageCategories && (
-          <div className="px-2.5 pt-2.5 pb-1">
-            <button
-              onClick={onManageCategories}
-              aria-label="Manage categories"
-              className="group w-full flex items-center gap-2.5 px-2 py-2 rounded-lg text-left transition-colors hover:bg-railfg/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
-            >
-              <span className="shrink-0 w-8 h-8 grid place-items-center rounded-md bg-iris/15 text-iris">
-                <svg viewBox="0 0 16 16" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.3">
-                  <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1.2" />
-                  <rect x="9" y="2.5" width="4.5" height="4.5" rx="1.2" />
-                  <rect x="2.5" y="9" width="4.5" height="4.5" rx="1.2" />
-                  <rect x="9" y="9" width="4.5" height="4.5" rx="1.2" />
-                </svg>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold text-railfg/90 leading-tight">Categories</span>
-                <span className="block text-[11px] text-railfg/45 leading-tight">Add, rename, recolor</span>
-              </span>
-              <span className="shrink-0 text-[11px] font-mono font-semibold text-railfg/40 tabular-nums px-1.5 py-0.5 rounded-full bg-railfg/[0.07]">
-                {categoryCount}
-              </span>
-            </button>
+      {/* Review queue — pinned to the foot of the rail. The status chips double
+          as filters; the headline sums the work still awaiting the reviewer. */}
+      {features.length > 0 && (
+        <footer className="border-t border-railfg/[0.08] px-4 py-3 space-y-2">
+          <div className="flex items-baseline justify-between">
+            <span className="text-[11px] font-semibold text-railfg/45">Review queue</span>
+            <span className="text-[11px] font-medium text-railfg/45">
+              {needsReview > 0 ? (
+                <>
+                  <span className="font-semibold text-iris tabular-nums">{needsReview}</span> need you
+                </>
+              ) : (
+                <span className="text-ok">All clear</span>
+              )}
+            </span>
           </div>
-        )}
-      </footer>
+          <div className="flex flex-wrap gap-1">
+            {FILTERS.map((f) => {
+              const active = statusFilter === f.key
+              return (
+                <button
+                  key={f.key}
+                  onClick={() => setStatusFilter(f.key)}
+                  className={`flex items-center gap-1.5 text-[11px] font-medium pl-2 pr-2.5 py-1 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40 ${
+                    active
+                      ? 'bg-iris text-white'
+                      : 'text-railfg/50 hover:bg-railfg/[0.06] hover:text-railfg/85'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      active ? 'bg-white/80' : f.key === 'all' ? 'bg-railfg/40' : statusDot(f.key)
+                    }`}
+                  />
+                  {f.label}
+                  <span className={active ? 'text-white/70' : 'text-railfg/30'}>{counts[f.key]}</span>
+                </button>
+              )
+            })}
+          </div>
+        </footer>
+      )}
     </aside>
   )
 }

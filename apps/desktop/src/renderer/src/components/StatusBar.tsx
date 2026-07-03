@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { SyncState } from '@shared/ipc-types'
-import { AUTO_SYNC_OPTIONS } from '../hooks/useAutoSync'
 import { InstallPanel } from './InstallPanel'
 
 const PROJECT_DOCS_URL = 'https://github.com/adhiraj4ai/signoff'
@@ -16,8 +15,11 @@ interface Props {
   onSyncNow: () => void
   onOpenSourceControl: () => void
   onSwitchVault: () => void
-  theme: 'light' | 'dark'
-  onSetTheme: (t: 'light' | 'dark') => void
+  /** Panel visibility + toggles for the left (sidebar) and right (inspector) rails. */
+  leftOpen: boolean
+  rightOpen: boolean
+  onToggleLeft: () => void
+  onToggleRight: () => void
 }
 
 function ghRepo(url: string | null): { label: string; web: string | null } {
@@ -42,8 +44,6 @@ function relTime(ts: number | null): string {
 const cls =
   'flex items-center gap-1.5 px-2 h-full text-muted hover:text-fg hover:bg-iris-soft transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-iris/40'
 
-const LABEL = 'font-mono text-[10.5px] font-semibold tracking-wide text-muted'
-
 function Sep(): React.ReactElement {
   return <span className="w-px h-3.5 bg-border self-center" />
 }
@@ -59,13 +59,15 @@ export function StatusBar({
   onSyncNow,
   onOpenSourceControl,
   onSwitchVault,
-  theme,
-  onSetTheme,
+  leftOpen,
+  rightOpen,
+  onToggleLeft,
+  onToggleRight,
 }: Props): React.ReactElement {
   const [remote, setRemote] = useState<string | null>(null)
   const [syncStateData, setSyncStateData] = useState<SyncState | null>(null)
   const [author, setAuthor] = useState<{ name: string; email: string } | null>(null)
-  const [open, setOpen] = useState<'identity' | 'vault' | 'settings' | null>(null)
+  const [open, setOpen] = useState<'identity' | 'vault' | null>(null)
   const [showInstall, setShowInstall] = useState(false)
   const barRef = useRef<HTMLElement>(null)
 
@@ -102,7 +104,6 @@ export function StatusBar({
   }, [open])
 
   const repo = ghRepo(remote)
-  const autoLabel = AUTO_SYNC_OPTIONS.find((o) => o.ms === autoSyncMs)?.label ?? 'Off'
 
   // One git-status chip stands in for the old remote/sync-state/history/publish
   // buttons: it names the repo and flags the one state that needs attention.
@@ -125,6 +126,18 @@ export function StatusBar({
       ref={barRef}
       className="relative h-7 shrink-0 bg-rail border-t border-border flex items-stretch text-[11px] font-mono text-muted"
     >
+      {/* Toggle the left sidebar */}
+      <button
+        className={cls}
+        onClick={onToggleLeft}
+        title={leftOpen ? 'Hide sidebar' : 'Show sidebar'}
+        aria-label={leftOpen ? 'Hide sidebar' : 'Show sidebar'}
+        aria-pressed={leftOpen}
+      >
+        <PanelIcon side="left" filled={leftOpen} />
+      </button>
+      <Sep />
+
       {/* Identity */}
       <button className={cls} onClick={() => setOpen(open === 'identity' ? null : 'identity')} title="Reviewer identity">
         <span className="w-1.5 h-1.5 rounded-full bg-ok" />
@@ -201,46 +214,16 @@ export function StatusBar({
       </button>
       <Sep />
 
-      {/* Settings / auto-sync */}
-      <button className={cls} onClick={() => setOpen(open === 'settings' ? null : 'settings')} title="Settings" aria-label="Settings">
-        <GearIcon />
+      {/* Toggle the right inspector */}
+      <button
+        className={cls}
+        onClick={onToggleRight}
+        title={rightOpen ? 'Hide inspector' : 'Show inspector'}
+        aria-label={rightOpen ? 'Hide inspector' : 'Show inspector'}
+        aria-pressed={rightOpen}
+      >
+        <PanelIcon side="right" filled={rightOpen} />
       </button>
-      {open === 'settings' && (
-        <Popover align="right">
-          <p className={LABEL}>Theme</p>
-          <div className="mt-1.5 mb-3 flex gap-1 rounded-lg border border-border bg-app p-1">
-            {(['light', 'dark'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => onSetTheme(t)}
-                className={`flex-1 capitalize rounded-md px-2 py-1 text-[12px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40 ${
-                  theme === t
-                    ? 'bg-surface text-iris-ink font-semibold shadow-sm'
-                    : 'text-muted hover:text-fg'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-          <p className={LABEL}>Auto-sync with git</p>
-          <div className="mt-1.5 flex flex-col gap-0.5">
-            {AUTO_SYNC_OPTIONS.map((o) => (
-              <button
-                key={o.ms}
-                onClick={() => onSetAutoSync(o.ms)}
-                className={`flex items-center gap-2 px-2 py-1 rounded-md text-[12px] text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40 ${
-                  o.ms === autoSyncMs ? 'bg-iris-soft text-iris-ink font-semibold' : 'text-fg/70 hover:bg-app'
-                }`}
-              >
-                <span className="w-3 text-iris">{o.ms === autoSyncMs ? '✓' : ''}</span>
-                {o.label}
-              </button>
-            ))}
-          </div>
-          <p className="text-[11px] text-faint mt-2">Currently: {autoLabel}</p>
-        </Popover>
-      )}
 
       {showInstall && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-fg/40 p-4" onClick={() => setShowInstall(false)}>
@@ -298,11 +281,23 @@ function BookIcon(): React.ReactElement {
     </svg>
   )
 }
-function GearIcon(): React.ReactElement {
+function PanelIcon({ side, filled }: { side: 'left' | 'right'; filled: boolean }): React.ReactElement {
+  // A window frame with one rail highlighted; the rail fills when that panel is open.
   return (
     <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.3">
-      <circle cx="8" cy="8" r="2" />
-      <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M13 3l-1.4 1.4M4.4 11.6L3 13" strokeLinecap="round" />
+      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75" />
+      <line x1={side === 'left' ? '6' : '10'} y1="2.75" x2={side === 'left' ? '6' : '10'} y2="13.25" />
+      {filled && (
+        <rect
+          x={side === 'left' ? '1.75' : '10'}
+          y="2.75"
+          width="4.25"
+          height="10.5"
+          rx="1.75"
+          fill="currentColor"
+          stroke="none"
+        />
+      )}
     </svg>
   )
 }

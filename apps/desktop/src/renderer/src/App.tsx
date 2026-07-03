@@ -22,6 +22,7 @@ export function SelectedDocument({
   docTypes,
   categories,
   reloadKey,
+  inspectorOpen,
   onSelectType,
   onActionComplete,
   onChanged,
@@ -34,6 +35,8 @@ export function SelectedDocument({
   categories: Category[]
   /** Bumped on every sync so the open document re-reads its content + record. */
   reloadKey: number
+  /** When false, the right-hand Inspector is collapsed out of view. */
+  inspectorOpen: boolean
   onSelectType: (type: DocumentType) => void
   onActionComplete: ActionDone
   onChanged: () => void
@@ -108,24 +111,26 @@ export function SelectedDocument({
         commentsVersion={commentsVersion}
         onFocusSection={(slug) => setCommentReq((prev) => ({ slug, text: '', nonce: (prev?.nonce ?? 0) + 1 }))}
       />
-      <Inspector
-        vaultPath={vaultPath}
-        feature={featureEntry}
-        type={type}
-        docTypes={docTypes}
-        categories={categories}
-        record={record}
-        workflow={workflow}
-        missingDiagram={missingDiagram}
-        markdown={markdown}
-        reloadKey={reloadKey}
-        commentRequest={commentReq}
-        commentsVersion={commentsVersion}
-        onActionComplete={onDone}
-        onChanged={onChanged}
-        onManageCategories={onManageCategories}
-        onCommentsChanged={() => setCommentsVersion((v) => v + 1)}
-      />
+      {inspectorOpen && (
+        <Inspector
+          vaultPath={vaultPath}
+          feature={featureEntry}
+          type={type}
+          docTypes={docTypes}
+          categories={categories}
+          record={record}
+          workflow={workflow}
+          missingDiagram={missingDiagram}
+          markdown={markdown}
+          reloadKey={reloadKey}
+          commentRequest={commentReq}
+          commentsVersion={commentsVersion}
+          onActionComplete={onDone}
+          onChanged={onChanged}
+          onManageCategories={onManageCategories}
+          onCommentsChanged={() => setCommentsVersion((v) => v + 1)}
+        />
+      )}
     </div>
   )
 }
@@ -147,11 +152,21 @@ export function App(): React.ReactElement {
   const [theme, setTheme] = useState<'light' | 'dark'>(
     () => (localStorage.getItem('signoff.theme') === 'dark' ? 'dark' : 'light')
   )
+  // Panel visibility — both rails default open, and each choice is remembered.
+  const [leftOpen, setLeftOpen] = useState<boolean>(() => localStorage.getItem('signoff.leftOpen') !== '0')
+  const [rightOpen, setRightOpen] = useState<boolean>(() => localStorage.getItem('signoff.rightOpen') !== '0')
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
     localStorage.setItem('signoff.theme', theme)
   }, [theme])
+
+  useEffect(() => {
+    localStorage.setItem('signoff.leftOpen', leftOpen ? '1' : '0')
+  }, [leftOpen])
+  useEffect(() => {
+    localStorage.setItem('signoff.rightOpen', rightOpen ? '1' : '0')
+  }, [rightOpen])
 
   const vaultPath = state?.vaultPath ?? null
   const bump = useCallback(() => setSyncKey((k) => k + 1), [])
@@ -253,17 +268,23 @@ export function App(): React.ReactElement {
   return (
     <div className="relative flex flex-col h-screen overflow-hidden bg-app text-fg">
       <div className="flex flex-1 min-h-0">
-        <Sidebar
-          vaultName={state.vaultName}
-          features={state.features}
-          categories={state.categories}
-          selected={active}
-          onSelect={onSelectFeature}
-          onSync={syncNow}
-          onSwitchVault={closeVault}
-          isNew={isNew}
-          onManageCategories={() => setManagerOpen(true)}
-        />
+        {leftOpen && (
+          <Sidebar
+            vaultName={state.vaultName}
+            vaultPath={state.vaultPath}
+            features={state.features}
+            selected={active}
+            onSelect={onSelectFeature}
+            onSync={syncNow}
+            onOpenVault={openVault}
+            onSwitchVault={closeVault}
+            isNew={isNew}
+            theme={theme}
+            onSetTheme={setTheme}
+            autoSyncMs={autoSyncMs}
+            onSetAutoSync={setAutoSync}
+          />
+        )}
         <div className="flex-1 flex flex-col overflow-hidden min-w-0">
           {!active ? (
             <div className="flex-1 grid place-items-center px-8">
@@ -286,6 +307,7 @@ export function App(): React.ReactElement {
               docTypes={activeTypes}
               categories={state.categories}
               reloadKey={syncKey}
+              inspectorOpen={rightOpen}
               onSelectType={selectType}
               onActionComplete={onActionComplete}
               onChanged={refresh}
@@ -334,8 +356,10 @@ export function App(): React.ReactElement {
         onSyncNow={syncNow}
         onOpenSourceControl={() => setShowGit(true)}
         onSwitchVault={closeVault}
-        theme={theme}
-        onSetTheme={setTheme}
+        leftOpen={leftOpen}
+        rightOpen={rightOpen}
+        onToggleLeft={() => setLeftOpen((o) => !o)}
+        onToggleRight={() => setRightOpen((o) => !o)}
       />
       {showGit && <GitPanel vaultPath={state.vaultPath} onClose={() => setShowGit(false)} />}
       <CategoryManager

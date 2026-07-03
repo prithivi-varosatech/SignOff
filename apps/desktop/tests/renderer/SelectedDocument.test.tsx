@@ -43,7 +43,7 @@ describe('SelectedDocument stale-response race', () => {
     const { rerender } = render(
       <SelectedDocument
         vaultPath="/v" featureEntry={entry('old')} type="spec" docTypes={docTypes} categories={[]} reloadKey={0}
-        onSelectType={() => {}} onActionComplete={() => {}} onChanged={() => {}}
+        inspectorOpen onSelectType={() => {}} onActionComplete={() => {}} onChanged={() => {}}
       />
     )
 
@@ -51,7 +51,7 @@ describe('SelectedDocument stale-response race', () => {
     rerender(
       <SelectedDocument
         vaultPath="/v" featureEntry={entry('new')} type="spec" docTypes={docTypes} categories={[]} reloadKey={0}
-        onSelectType={() => {}} onActionComplete={() => {}} onChanged={() => {}}
+        inspectorOpen onSelectType={() => {}} onActionComplete={() => {}} onChanged={() => {}}
       />
     )
 

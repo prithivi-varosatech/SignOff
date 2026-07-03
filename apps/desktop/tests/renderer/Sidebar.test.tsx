@@ -98,17 +98,10 @@ describe('Sidebar', () => {
     expect(screen.queryByText('Payment Gw')).not.toBeInTheDocument()
   })
 
-  it('calls onManageCategories when the manage affordance is clicked', () => {
-    const onManageCategories = vi.fn()
-    render(<Sidebar vaultName="vault" features={features} selected={null} onSelect={() => {}} onSync={() => {}} onManageCategories={onManageCategories} />)
-    fireEvent.click(screen.getByLabelText('Manage categories'))
-    expect(onManageCategories).toHaveBeenCalled()
-  })
-
-  it('calls onSync when Sync clicked', () => {
+  it('calls onSync when the pull-latest control is clicked', () => {
     const onSync = vi.fn()
     render(<Sidebar vaultName="vault" features={[]} selected={null} onSelect={() => {}} onSync={onSync} />)
-    fireEvent.click(screen.getByText('Sync'))
+    fireEvent.click(screen.getByLabelText('Pull latest'))
     expect(onSync).toHaveBeenCalled()
   })
 
@@ -141,9 +134,9 @@ describe('Sidebar', () => {
     ]
     render(<Sidebar vaultName="vault" features={fs} selected={null} onSelect={() => {}} onSync={() => {}} />)
     fireEvent.click(screen.getByText('Folder'))
-    // both folder headers appear
-    const specsHeader = screen.getByRole('button', { name: /specs/ })
-    expect(screen.getByRole('button', { name: /plans/ })).toBeInTheDocument()
+    // both folder headers appear (names are display-capitalized: Specs / Plans)
+    const specsHeader = screen.getByRole('button', { name: /specs/i })
+    expect(screen.getByRole('button', { name: /plans/i })).toBeInTheDocument()
     // the spec doc row is visible (aria-label "user-auth spec")
     expect(screen.getByLabelText('user-auth spec')).toBeInTheDocument()
     // collapsing the specs header hides its row
