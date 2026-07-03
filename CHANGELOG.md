@@ -11,37 +11,43 @@ Governance, observability, and release-engineering release. All changes are
 additive and backward-compatible with 0.2.0 vaults.
 
 ### Added
-- **Session audit log** — an append-only, metadata-only trail of gate decisions and
-  state-changing MCP calls (who, which feature/repo, allow|block, when — never
-  prompt text or file contents). Stored per-writer-per-day in the vault
+- **Session audit log**: an append-only, metadata-only trail of gate decisions and
+  state-changing MCP calls (who, which feature and repo, allow or block, and when,
+  never prompt text or file contents). Stored per writer per day in the vault
   (`audit/*.jsonl`), batch-committed on sync, and viewable in a read-only Audit tab
   in the desktop Inspector. Recorders are fail-open: an audit failure can never
   change a gate outcome or fail a tool call. (#32)
-- **Org monitoring & unified report** — `@signoff/report` can now fuse local vault
-  data (approvals + the audit log) with Anthropic org data (Claude Code Analytics +
-  the Compliance Activity Feed) into one Markdown/CSV report, keyed on actor email +
-  date. Adapters run over an injected fetch (no network in tests); gated on an
-  `ANTHROPIC_ADMIN_KEY` env var and degrading gracefully to a local-only report when
-  it is absent. (#33)
-- **In-app installer** — one-click, self-contained Claude Code setup from the desktop
-  app: bundles the MCP server + gate hook as standalone ESM tools and wires
+- **Org monitoring and unified report**: `@signoff/report` can now fuse local vault
+  data (approvals and the audit log) with Anthropic org data (Claude Code Analytics
+  and the Compliance Activity Feed) into one Markdown or CSV report, keyed on actor
+  email and date. Adapters run over an injected fetch (no network in tests), gated on
+  an `ANTHROPIC_ADMIN_KEY` env var and degrading gracefully to a local-only report
+  when it is absent. (#33)
+- **In-app installer**: one-click, self-contained Claude Code setup from the desktop
+  app. It bundles the MCP server and gate hook as standalone ESM tools and wires
   `.claude/settings.json`, with no npm required. (#31)
-- **End-user Operation Guide** — a 13-chapter guide under `docs/guide/`. (#27)
-- **Continuous integration** — a CI workflow (typecheck + full test suite on every
-  PR and push to main) and a tag-triggered release workflow that builds the desktop
-  dmg and publishes a GitHub Release. (#34, #35)
+- **End-user Operation Guide**: a 13-chapter guide under `docs/guide/`. (#27)
+- **Continuous integration and releases**: a CI workflow (typecheck and full test
+  suite on every PR and push to main) and a tag-triggered release workflow. The
+  release runs a build matrix that produces installers for macOS (Apple Silicon and
+  Intel), Windows, and Linux (AppImage and deb), and publishes them to the GitHub
+  Release. The publish step is idempotent, so a release can be amended with more
+  platforms after the fact, and a manual trigger can attach installers to an existing
+  tag. (#34, #35, #39)
 
 ### Changed
-- **Reviewer app redesign** — reworked Inspector, inline commenting, and sync fixes
-  (#29); a wider left sidebar with a review-queue meter, recents switcher, and panel
-  toggles (#36); a larger sidebar logo (#30); folder grouping with per-type document
-  icons.
+- **Reviewer app redesign**: reworked Inspector, inline commenting, and sync fixes
+  (#29), a wider left sidebar with a review-queue meter, recents switcher, and panel
+  toggles (#36), a larger sidebar logo (#30), and folder grouping with per-type
+  document icons.
 
 ### Fixed
 - `bundle:tools` now runs before the desktop main-process tests, so the bundled-tool
   smoke tests pass on a clean checkout instead of only when stale artifacts linger.
 - CI configures a git identity so the vault-fixture tests (which commit into real
   vault repos) succeed on fresh runners.
+- De-flaked a desktop StatusBar test that raced on a fetched repo name under CI
+  load. (#40)
 
 ## [0.2.0] — 2026-07-01
 
