@@ -74,9 +74,9 @@ Every approval is recorded against the document's content hash at the time of ap
 
 When `require_diagram: true` is set for a document type, a document cannot reach `approved` status until it contains a Mermaid diagram block or an embedded image. In the desktop app, the **Approve** button is disabled and the panel shows:
 
-> ⚠ Diagram required — add a mermaid block or an image before this can be approved.
+> ⚠ Diagram required, add a mermaid block or an image before this can be approved.
 
-If the document content cannot be read (for example because the file path is missing from the manifest), the diagram requirement is treated as **unmet** — the document cannot be approved. This is the same fail-closed principle as a missing `workflows.json`.
+If the document content cannot be read (for example because the file path is missing from the manifest), the diagram requirement is treated as **unmet**: the document cannot be approved. This is the same fail-closed principle as a missing `workflows.json`.
 
 ---
 
@@ -98,12 +98,12 @@ Open `<project>/.signoff/workflows.json` in any text editor, make your changes, 
 
 In the SignOff desktop app, open the vault and click **Reviewers** in the top-right corner of the review panel. This opens the **Reviewer settings** panel.
 
-The panel has three sections — **Spec**, **Plan**, and **ADR** — each with:
+The panel has three sections, **Spec**, **Plan**, and **ADR**: each with:
 
-- An approvers input labeled **Spec approvers** / **Plan approvers** / **ADR approvers** — a comma-separated list of git emails. Leave empty to allow any reviewer.
+- An approvers input labeled **Spec approvers** / **Plan approvers** / **ADR approvers**: a comma-separated list of git emails. Leave empty to allow any reviewer.
 - An **Approval rule** radio group with two options:
-  - **All listed approvers** — maps to `approval_mode: "unanimous"`
-  - **At least N** — maps to `approval_mode: "threshold"`. When selected, a **Minimum approvals** number input appears.
+  - **All listed approvers**: maps to `approval_mode: "unanimous"`
+  - **At least N**: maps to `approval_mode: "threshold"`. When selected, a **Minimum approvals** number input appears.
 - A **Require a diagram** checkbox.
 
 Click **Save** to write the changes to `workflows.json` and return to the review panel. The vault commits the updated file under your git identity.
@@ -218,5 +218,5 @@ In every case the gate blocks code and `check_approval` returns a non-approved s
 
 ## See also
 
-- [Reviewing & approving](04-reviewing-and-approving.md) — how reviewers use the desktop app
-- [GitHub enforcement](11-github-enforcement.md) — CI-level gating via `signoff-ci check`
+- [Reviewing & approving](04-reviewing-and-approving.md), how reviewers use the desktop app
+- [GitHub enforcement](11-github-enforcement.md), CI-level gating via `signoff-ci check`

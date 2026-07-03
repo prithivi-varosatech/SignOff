@@ -1,6 +1,6 @@
 # 7. Diagram gating
 
-The `require_diagram` setting blocks a document from reaching **approved** until it contains a recognized diagram — it never blocks authoring or publishing, only the final approval step.
+The `require_diagram` setting blocks a document from reaching **approved** until it contains a recognized diagram, it never blocks authoring or publishing, only the final approval step.
 
 ---
 
@@ -28,7 +28,7 @@ These defaults reflect the typical expectation that a spec should describe the s
 
 In v1, exactly two things satisfy the requirement:
 
-1. **A fenced Mermaid block** — a code fence whose info string starts with `mermaid` (case-insensitive):
+1. **A fenced Mermaid block**: a code fence whose info string starts with `mermaid` (case-insensitive):
 
    ````
    ```mermaid
@@ -37,7 +37,7 @@ In v1, exactly two things satisfy the requirement:
    ```
    ````
 
-2. **An embedded markdown image** — standard `![alt](url)` syntax with a non-empty URL:
+2. **An embedded markdown image**: standard `![alt](url)` syntax with a non-empty URL:
 
    ```markdown
    ![Architecture overview](./architecture.png)
@@ -53,7 +53,7 @@ Nothing else qualifies. Inline HTML `<img>` tags, PlantUML fences, Graphviz/DOT 
 
 ### Reviewer settings (SignOff desktop app)
 
-Open the SignOff desktop app and go to **Reviewer settings**. Each document type — Spec, Plan, ADR — has its own section. Each section has a **Require a diagram** checkbox. Check or uncheck to enable or disable the requirement for that type. The change writes to `workflows.json` in the vault.
+Open the SignOff desktop app and go to **Reviewer settings**. Each document type, Spec, Plan, ADR, has its own section. Each section has a **Require a diagram** checkbox. Check or uncheck to enable or disable the requirement for that type. The change writes to `workflows.json` in the vault.
 
 ### Direct config edit (`workflows.json`)
 
@@ -128,7 +128,7 @@ The `missing_diagram: true` field is present in the response whenever the requir
 
 3. The reviewer's Approve button re-enables on their next sync.
 
-The preferred approach for specs is a Mermaid block — it is versionable in git, diffable in code review, and renders directly in the SignOff desktop app's document pane.
+The preferred approach for specs is a Mermaid block, it is versionable in git, diffable in code review, and renders directly in the SignOff desktop app's document pane.
 
 ---
 
@@ -146,6 +146,6 @@ The only action blocked is the reviewer clicking Approve on a document that has 
 
 ## See also
 
-- [Feature tiers](06-feature-tiers.md) — tier controls which document gates code
-- [Approval policy](05-approval-policy.md) — `required_approvers`, `approval_mode`, `min_approvals`
-- [Decision records (ADR)](08-decision-records-adr.md) — ADR defaults to `require_diagram: false`
+- [Feature tiers](06-feature-tiers.md), tier controls which document gates code
+- [Approval policy](05-approval-policy.md), `required_approvers`, `approval_mode`, `min_approvals`
+- [Decision records (ADR)](08-decision-records-adr.md), ADR defaults to `require_diagram: false`

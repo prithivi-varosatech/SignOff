@@ -4,9 +4,9 @@ This chapter walks you through installing the SignOff desktop app, initializing 
 
 ## Prerequisites
 
-- **Node.js ≥ 20** — required for the plugin and hook packages.
-- **Git** — the vault is a git repo. Git must be on your PATH and configured with a user name and email (`git config --global user.name` / `git config --global user.email`).
-- **Claude Code** — to use the gate in an AI-assisted workflow. Not required if you only want to review documents.
+- **Node.js ≥ 20**: required for the plugin and hook packages.
+- **Git**: the vault is a git repo. Git must be on your PATH and configured with a user name and email (`git config --global user.name` / `git config --global user.email`).
+- **Claude Code**: to use the gate in an AI-assisted workflow. Not required if you only want to review documents.
 
 ## Install the desktop app
 
@@ -40,14 +40,14 @@ git push -u origin main
 
 Your team members open the vault by pointing the desktop app at the same `.signoff` directory (or by cloning the vault remote first).
 
-Once a remote is set, the desktop app keeps the vault in sync for you: it **auto-syncs every 5 minutes** by default (pulling approvals from other reviewers and pushing your own), and each sync also registers any newly published specs and plans found in the project's doc roots. You can change the cadence — options include every 1/2/5/30 minutes, hourly, and longer, or off — in the status-bar **settings** (the gear at the bottom right). A manual **Sync** button in the sidebar header runs it on demand.
+Once a remote is set, the desktop app keeps the vault in sync for you: it **auto-syncs every 5 minutes** by default (pulling approvals from other reviewers and pushing your own), and each sync also registers any newly published specs and plans found in the project's doc roots. You can change the cadence, options include every 1/2/5/30 minutes, hourly, and longer, or off, in the status-bar **settings** (the gear at the bottom right). A manual **Sync** button in the sidebar header runs it on demand.
 
 ### Open an existing vault
 
 1. Open the SignOff desktop app.
 2. Click **Add vault** and select the `.signoff` directory inside the project.
 
-The app registers the vault in the **registry** at `~/.signoff` (overridable with `SIGNOFF_HOME`). The registry tracks which vaults the desktop app knows about — it is separate from the vault itself.
+The app registers the vault in the **registry** at `~/.signoff` (overridable with `SIGNOFF_HOME`). The registry tracks which vaults the desktop app knows about, it is separate from the vault itself.
 
 ### What gets created
 
@@ -65,9 +65,16 @@ Approval records are added to `.signoff/approvals/` as documents are published.
 
 ## Turn on the gate in Claude Code
 
-There are two ways to wire up the gate. Both install the same underlying packages — `@signoff/mcp-server` (the MCP server) and `@signoff/superpowers-hook` (the `signoff-gate` PreToolUse hook) — via `npx`.
+There are two ways to wire up the gate. Both register the same MCP server and PreToolUse hook with Claude Code.
 
-### Option A: install the plugin from the marketplace
+### Option A: use the desktop app (recommended, no npm needed)
+
+1. Open your project's vault in the SignOff desktop app.
+2. Click **Set up Claude Code** in the status bar at the bottom of the window, then click **Install**.
+
+The app bundles the MCP server and gate hook as standalone tools, copies them into your SignOff home directory, and writes their entries into your project's `.claude/settings.json`. Because the tools are bundled and shipped with the app, this path does not require npm access or a published package. The panel shows whether SignOff is already set up and lets you remove it again cleanly.
+
+### Option B: install the plugin from the marketplace
 
 Run these two commands from your project directory:
 
@@ -76,25 +83,18 @@ claude plugin marketplace add adhiraj4ai/signoff
 claude plugin install signoff@signoff --scope project
 ```
 
-The first command fetches the plugin definition from the marketplace. The second installs it scoped to the current project, which writes the MCP server config and the PreToolUse hook to your project's Claude Code settings. The plugin invokes `@signoff/mcp-server` (bin: `signoff-mcp`) and `@signoff/superpowers-hook` (bin: `signoff-gate`) via `npx`, so those packages must be available from npm.
-
-### Option B: use the desktop app
-
-1. Open your project's vault in the SignOff desktop app.
-2. Click **Connect to Claude Code** in the status bar at the bottom of the window.
-
-This performs the same configuration as Option A — it writes the MCP server and hook entries to your project's Claude Code settings — without requiring you to run CLI commands.
+The first command fetches the plugin definition from the marketplace. The second installs it scoped to the current project, which writes the MCP server config and the PreToolUse hook into your project's Claude Code settings. The plugin invokes `@signoff/mcp-server` (bin: `signoff-mcp`) and `@signoff/superpowers-hook` (bin: `signoff-gate`) over `npx`, so those packages must be published to npm for this path to work.
 
 ### What gets configured
 
 Either option registers two things with Claude Code:
 
-- **MCP server** — `@signoff/mcp-server` (`signoff-mcp`). Exposes `publish_document`, `check_approval`, and `list_pending` to the agent.
-- **PreToolUse hook** — `@signoff/superpowers-hook` (`signoff-gate`). Intercepts every file-write tool call and blocks it if the feature's gating document is not approved.
+- **MCP server**: `@signoff/mcp-server` (`signoff-mcp`). Exposes `publish_document`, `submit_for_review`, `check_approval`, and `list_pending` to the agent.
+- **PreToolUse hook**: `@signoff/superpowers-hook` (`signoff-gate`). Intercepts every file-write tool call and blocks it if the feature's gating document is not approved. Every decision it makes is written to the vault's audit log.
 
 ## The SIGNOFF_HOME variable
 
-By default, the vault registry lives at `~/.signoff`. Set `SIGNOFF_HOME` to override this — useful if you need an isolated registry for testing or for a separate home directory:
+By default, the vault registry lives at `~/.signoff`. Set `SIGNOFF_HOME` to override this, useful if you need an isolated registry for testing or for a separate home directory:
 
 ```bash
 export SIGNOFF_HOME=/path/to/custom-registry

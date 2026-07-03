@@ -8,7 +8,7 @@ Add a required CI check so that a pull request cannot merge until the feature it
 
 ## How it works
 
-The local `signoff-gate` hook (run by Claude Code) is a cooperative guardrail — a developer can bypass it. The CI check is the un-bypassable layer. It runs as a GitHub Actions job on every pull request and exits non-zero unless the feature's gating document is approved in the vault.
+The local `signoff-gate` hook (run by Claude Code) is a cooperative guardrail, a developer can bypass it. The CI check is the un-bypassable layer. It runs as a GitHub Actions job on every pull request and exits non-zero unless the feature's gating document is approved in the vault.
 
 Which document is required depends on the feature's tier:
 
@@ -112,11 +112,11 @@ Search for and add the `SignOff / signoff` status check. With that rule in place
 
 ## Full setup guide
 
-For complete instructions — creating the vault token, adding the Actions secret, and wiring up branch protection — see [docs/github-enforcement.md](../github-enforcement.md).
+For complete instructions, creating the vault token, adding the Actions secret, and wiring up branch protection, see [docs/github-enforcement.md](../github-enforcement.md).
 
 ---
 
 ## See also
 
-- [Reporting](10-reporting.md) — how to see which features have approved gating documents before a release
-- [Feature tiers](06-feature-tiers.md) — how tier controls which document the CI check requires
+- [Reporting](10-reporting.md), how to see which features have approved gating documents before a release
+- [Feature tiers](06-feature-tiers.md), how tier controls which document the CI check requires

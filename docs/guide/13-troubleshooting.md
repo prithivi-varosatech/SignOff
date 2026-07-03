@@ -8,7 +8,7 @@ Common problems, their causes, and how to fix them.
 
 **Symptom.** Claude Code stops before editing a source file and reports that the feature is not approved (or no active feature is set).
 
-**Cause.** The gate (`signoff-gate`) runs as a PreToolUse hook before every code-editing tool call. It fails closed: if the feature's gating document is not approved — or if no feature can be determined — the edit is blocked. There are three common sub-cases:
+**Cause.** The gate (`signoff-gate`) runs as a PreToolUse hook before every code-editing tool call. It fails closed: if the feature's gating document is not approved, or if no feature can be determined, the edit is blocked. There are three common sub-cases:
 
 1. **No active feature.** Claude Code does not know which feature this session is for.
 2. **The gating document has not been published or is still pending.** The spec (for a `light` feature) or plan (for `standard` or `heavy`) has not been submitted and approved yet.
@@ -18,7 +18,7 @@ Common problems, their causes, and how to fix them.
 
 1. Confirm the active feature by setting it in the Claude Code session context (the `SIGNOFF_FEATURE` environment variable, or by asking Claude Code which feature is in scope).
 2. If the gating document has not been published, publish it with `publish_document` and wait for reviewer approval.
-3. If the document is published but still pending or in review, wait for a reviewer to approve it in the SignOff desktop app. Then ask Claude Code to proceed — it will pull the latest vault state and re-check.
+3. If the document is published but still pending or in review, wait for a reviewer to approve it in the SignOff desktop app. Then ask Claude Code to proceed. It will pull the latest vault state and re-check.
 
 > Note: Never bypass the gate by writing files directly outside Claude Code. The gate is the control point. Work with it, not around it.
 
@@ -36,7 +36,7 @@ See also: [Feature tiers](06-feature-tiers.md), [Approval policy](05-approval-po
 
 1. Open the document in your editor and add a Mermaid diagram (fenced with ` ```mermaid `) or an image (`![alt](path)`).
 2. Save the file and republish it with `publish_document` (this re-submits and commits the updated path).
-3. The reviewer can then re-open the document in the desktop app — `missing_diagram` will be cleared and **Approve** will be enabled.
+3. The reviewer can then re-open the document in the desktop app, `missing_diagram` will be cleared and **Approve** will be enabled.
 
 If diagrams are genuinely not applicable for this document type (e.g. an ADR or a small plan), an admin can uncheck **Require a diagram** in the Reviewer settings panel for that type.
 
@@ -65,9 +65,9 @@ See also: [Diagram gating](07-diagram-gating.md).
 
 **Cause.** The desktop app is showing a vault state from before the document was published, or its remote has not been pulled yet.
 
-**Fix.** Run **Sync** in the sidebar header (or wait for the next auto-sync — every 5 minutes by default). Sync detects documents newly added to the project's doc roots and registers them, so newly published specs and plans appear automatically. You no longer need to recreate the vault for new documents to show up. If the document was published on another machine, make sure that machine has pushed the vault and that this one has a working remote.
+**Fix.** Run **Sync** in the sidebar header (or wait for the next auto-sync, every 5 minutes by default). Sync detects documents newly added to the project's doc roots and registers them, so newly published specs and plans appear automatically. You no longer need to recreate the vault for new documents to show up. If the document was published on another machine, make sure that machine has pushed the vault and that this one has a working remote.
 
-See also: [Getting started — sync](02-getting-started.md).
+See also: [Getting started, sync](02-getting-started.md).
 
 ---
 
@@ -75,7 +75,7 @@ See also: [Getting started — sync](02-getting-started.md).
 
 **Symptom.** A document was previously approved, but the gate now blocks code again, or `check_approval` returns `stale: true`.
 
-**Cause.** The document's content changed after it was approved. SignOff pins a SHA-256 content hash to each approval. If the file on disk no longer matches the hash recorded at approval time, the record is marked stale. This is intentional — a material change to a spec or plan after approval invalidates the previous sign-off.
+**Cause.** The document's content changed after it was approved. SignOff pins a SHA-256 content hash to each approval. If the file on disk no longer matches the hash recorded at approval time, the record is marked stale. This is intentional, a material change to a spec or plan after approval invalidates the previous sign-off.
 
 **Fix.**
 
@@ -93,9 +93,9 @@ See also: [Getting started — sync](02-getting-started.md).
 
 **Fix.** To check ADR approval status, open the feature in the SignOff desktop app. The **ADR** tab in the Document pane shows the current approval state, and the Review panel lets reviewers act on it directly.
 
-`publish_document` and `submit_for_review` do accept `adr`, so publishing ADRs works normally — only the check tool is limited.
+`publish_document` and `submit_for_review` do accept `adr`, so publishing ADRs works normally, only the check tool is limited.
 
-See also: [Decision records (ADR)](08-decision-records-adr.md), [Reference — MCP tools](12-reference.md#mcp-tools).
+See also: [Decision records (ADR)](08-decision-records-adr.md), [Reference, MCP tools](12-reference.md#mcp-tools).
 
 ---
 
@@ -159,7 +159,7 @@ signoff-report --vault .signoff --format csv
 
 The default format when `--format` is omitted is `md`.
 
-See also: [Reporting](10-reporting.md), [Reference — CLIs](12-reference.md#clis).
+See also: [Reporting](10-reporting.md), [Reference, CLIs](12-reference.md#clis).
 
 ---
 
@@ -189,7 +189,7 @@ Example GitHub Actions step with an explicit feature:
   run: signoff-ci check --feature user-auth --project .
 ```
 
-See also: [CI enforcement](11-github-enforcement.md), [Reference — CLIs](12-reference.md#clis), [Reference — environment variables](12-reference.md#environment-variables).
+See also: [CI enforcement](11-github-enforcement.md), [Reference, CLIs](12-reference.md#clis), [Reference, environment variables](12-reference.md#environment-variables).
 
 ---
 
@@ -210,15 +210,15 @@ There are two common sub-cases:
 - If you are using `SIGNOFF_HOME`, ensure the same value is set in the environment where the desktop app launches. Check your shell profile (`.zshrc`, `.bashrc`, etc.) or the desktop app's launch environment.
 - Confirm the registry file exists and is readable: `cat ~/.signoff/vaults.json` (or the `SIGNOFF_HOME` path).
 
-See also: [Getting started](02-getting-started.md), [Reference — environment variables](12-reference.md#environment-variables).
+See also: [Getting started](02-getting-started.md), [Reference, environment variables](12-reference.md#environment-variables).
 
 ---
 
 ## See also
 
-- [Reference](12-reference.md) — complete flag, param, and config reference
-- [Feature tiers](06-feature-tiers.md) — tier selection and gate behaviour
-- [Approval policy](05-approval-policy.md) — workflow configuration
-- [Diagram gating](07-diagram-gating.md) — `require_diagram`
-- [CI enforcement](11-github-enforcement.md) — `signoff-ci` setup
-- [Reporting](10-reporting.md) — `signoff-report`
+- [Reference](12-reference.md), complete flag, param, and config reference
+- [Feature tiers](06-feature-tiers.md), tier selection and gate behaviour
+- [Approval policy](05-approval-policy.md), workflow configuration
+- [Diagram gating](07-diagram-gating.md), `require_diagram`
+- [CI enforcement](11-github-enforcement.md), `signoff-ci` setup
+- [Reporting](10-reporting.md), `signoff-report`

@@ -1,6 +1,6 @@
 # 1. Introduction
 
-SignOff is a human approval gate for AI-assisted development — it requires a reviewer to sign off on a spec or plan document before Claude Code is allowed to write implementation code.
+SignOff is a human approval gate for AI-assisted development, it requires a reviewer to sign off on a spec or plan document before Claude Code is allowed to write implementation code.
 
 ## The problem
 
@@ -12,10 +12,10 @@ SignOff inserts a deliberate human checkpoint between thinking and building. The
 
 The flow has four stages:
 
-1. **Publish** — Claude Code writes a spec or plan and calls `publish_document` to push it into the vault.
-2. **Review** — a reviewer reads the document in the SignOff desktop app and starts a review. They can leave comments and request changes.
-3. **Approve** — the reviewer approves. The approval is committed to the vault under the reviewer's own git identity.
-4. **Proceed** — Claude Code calls `check_approval`, sees the approved status, and is now allowed to edit code.
+1. **Publish**: Claude Code writes a spec or plan and calls `publish_document` to push it into the vault.
+2. **Review**: a reviewer reads the document in the SignOff desktop app and starts a review. They can leave comments and request changes.
+3. **Approve**: the reviewer approves. The approval is committed to the vault under the reviewer's own git identity.
+4. **Proceed**: Claude Code calls `check_approval`, sees the approved status, and is now allowed to edit code.
 
 ```
    Claude Code                  SignOff vault (git)              Reviewer
@@ -42,9 +42,10 @@ A vault contains:
 | `workflows.json` | Per-document-type approval rules: required approvers, minimum approval count, approval mode, and diagram requirements. |
 | `index.json` | The manifest (version 2). Tracks every known feature with its document paths, category, tags, tier, and optional ticket link. |
 | `approvals/<feature>.<type>.json` | One approval record per (feature, type) pair. Holds the full reviewer history and a derived status. |
+| `audit/<writer>-<date>.jsonl` | The session audit log: an append-only, metadata-only record of gate decisions. |
 | `README.md` | Auto-generated vault metadata. |
 
-Because the vault is a plain git repo, approvals sync over whatever mechanism your team already uses — a shared remote, a GitHub repo, or a local bare clone. There is no backend service to run.
+Because the vault is a plain git repo, approvals sync over whatever mechanism your team already uses, a shared remote, a GitHub repo, or a local bare clone. There is no backend service to run.
 
 ## Document types
 
@@ -54,7 +55,7 @@ SignOff tracks three document types:
 |---|---|---|
 | `spec` | What to build and why. Describes the feature from a user or product perspective. | Yes, for `light`-tier features. |
 | `plan` | How to build it. Technical design, data model, API surface, implementation steps. | Yes, for `standard`- and `heavy`-tier features (the default). |
-| `adr` | Architecture Decision Record. Captures why a non-obvious design choice was made. | No — ADRs are non-blocking. |
+| `adr` | Architecture Decision Record. Captures why a non-obvious design choice was made. | No, ADRs are non-blocking. |
 
 The relationship between document types and gating is controlled by the feature's **tier**. See [Feature tiers](06-feature-tiers.md) for details.
 
@@ -66,16 +67,16 @@ A **feature** is the unit of work that SignOff tracks. It is identified by a sta
 
 Three roles interact with SignOff:
 
-**Developer** — the person (or agent) driving implementation. They ask Claude Code to write specs and plans. They hit the gate when they try to edit code before approval. They never touch approval records directly.
+**Developer**: the person (or agent) driving implementation. They ask Claude Code to write specs and plans. They hit the gate when they try to edit code before approval. They never touch approval records directly.
 
-**Reviewer** — approves documents in the SignOff desktop app. Their git identity is recorded on every approval commit — not a bot signature, a real person.
+**Reviewer**: approves documents in the SignOff desktop app. Their git identity is recorded on every approval commit, not a bot signature, a real person.
 
-**Admin / lead** — configures the vault: sets up `workflows.json` (required approvers, approval mode, diagram requirements), assigns feature tiers, and manages CI enforcement. This is often the same person as the reviewer on smaller teams.
+**Admin / lead**: configures the vault: sets up `workflows.json` (required approvers, approval mode, diagram requirements), assigns feature tiers, and manages CI enforcement. This is often the same person as the reviewer on smaller teams.
 
 ## What comes next
 
-- [Getting started](02-getting-started.md) — install the desktop app, initialize a vault, and wire up Claude Code.
-- [The core workflow](03-core-workflow.md) — the spec → plan → implement loop step by step.
+- [Getting started](02-getting-started.md), install the desktop app, initialize a vault, and wire up Claude Code.
+- [The core workflow](03-core-workflow.md), the spec → plan → implement loop step by step.
 
 ## See also
 

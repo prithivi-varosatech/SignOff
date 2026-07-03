@@ -27,7 +27,7 @@ publish_document(
 )
 ```
 
-**From the desktop app:** open a feature. The inspector's **Details** block shows a **Category** dropdown containing all vault categories plus an "Uncategorized" option. Selecting a value saves immediately. Unlike publishing, this always updates — it is not no-clobber.
+**From the desktop app:** open a feature. The inspector's **Details** block shows a **Category** dropdown containing all vault categories plus an "Uncategorized" option. Selecting a value saves immediately. Unlike publishing, this always updates, it is not no-clobber.
 
 ### Filtering and grouping by category
 
@@ -39,7 +39,7 @@ The category swatch (a small colored dot) appears next to each feature row in al
 
 ## Tags
 
-Tags are free-form, multi-value strings. A feature can carry any number of tags. Tags are independent of the category list — you create them inline.
+Tags are free-form, multi-value strings. A feature can carry any number of tags. Tags are independent of the category list, you create them inline.
 
 ### Assigning tags
 
@@ -68,7 +68,7 @@ The sidebar shows at most two tag chips per feature row. If a feature has more t
 
 ## Tickets
 
-Each feature can hold one external ticket reference: an id (required) and an optional URL. There is no live sync with any issue tracker — SignOff stores the reference only.
+Each feature can hold one external ticket reference: an id (required) and an optional URL. There is no live sync with any issue tracker, SignOff stores the reference only.
 
 ### Assigning a ticket
 
@@ -133,5 +133,5 @@ Categories, tags, and tickets are stored in the vault's `index.json` manifest un
 
 ## See also
 
-- [Feature tiers](06-feature-tiers.md) — how tier (light/standard/heavy) affects what gets gated
-- [Reporting](10-reporting.md) — approval-coverage reports across all features
+- [Feature tiers](06-feature-tiers.md), how tier (light/standard/heavy) affects what gets gated
+- [Reporting](10-reporting.md), approval-coverage reports across all features

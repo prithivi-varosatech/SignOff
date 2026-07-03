@@ -14,6 +14,7 @@ A vault lives at `<project-root>/.signoff/` by default. It is a standalone git r
 | `workflows.json` | Per-type approval workflow configuration (spec, plan, adr). |
 | `index.json` | The manifest (v2): categories and feature index. |
 | `approvals/<feature>.<type>.json` | Approval record for one (feature, document-type) pair. |
+| `audit/<writer>-<date>.jsonl` | Append-only, metadata-only session audit log, one file per writer per day. |
 | `README.md` | Human-readable header committed when the vault was initialized. |
 
 ---
@@ -71,8 +72,8 @@ Defines one `WorkflowConfig` object per document type. The top-level keys are ex
 |---|---|---|---|---|
 | `required_approvers` | string[] | No | `[]` (any reviewer) | Git-config email addresses that must approve. An empty array means any reviewer can approve. |
 | `optional_approvers` | string[] | No | (none) | Reviewers who may approve but are not required. Accepted for forward-compatibility; **not currently enforced** by the gate. |
-| `min_approvals` | number (≥1) | Yes | — | Number of approvals required to satisfy `threshold` mode. |
-| `approval_mode` | `"unanimous"` \| `"threshold"` | No | `"unanimous"` | `unanimous` — all `required_approvers` must approve. `threshold` — at least `min_approvals` of them must approve. |
+| `min_approvals` | number (≥1) | Yes |, | Number of approvals required to satisfy `threshold` mode. |
+| `approval_mode` | `"unanimous"` \| `"threshold"` | No | `"unanimous"` | `unanimous`, all `required_approvers` must approve. `threshold`, at least `min_approvals` of them must approve. |
 | `require_diagram` | boolean | No | `false` | When `true`, a document cannot be approved until it contains a Mermaid block or an image. New vaults default `spec.require_diagram` to `true`; plan and adr default to `false`. |
 
 ---
@@ -139,7 +140,7 @@ The manifest tracks which documents belong to which features, plus categories, t
 
 ## `approvals/<feature>.<type>.json`
 
-One file per (feature, document-type) pair, e.g. `approvals/user-auth.spec.json`. SignOff manages these files; do not hand-edit them. The `status` field is derived from reviewer states and history — it is never set manually.
+One file per (feature, document-type) pair, e.g. `approvals/user-auth.spec.json`. SignOff manages these files; do not hand-edit them. The `status` field is derived from reviewer states and history, it is never set manually.
 
 Key fields for reference:
 
@@ -153,6 +154,26 @@ Key fields for reference:
 
 ---
 
+## `audit/<writer>-<date>.jsonl`
+
+The session audit log. One JSON object per line, appended by the gate hook and the MCP server. Files are named per writer per day, where the writer part is the actor's email with non-alphanumeric runs collapsed to a single dash (for example `audit/jane-corp-com-2026-07-03.jsonl`). Entries are metadata only; there is no prompt text, file content, or diff.
+
+| Field | Type | Description |
+|---|---|---|
+| `v` | `1` | Schema version. |
+| `session_id` | string \| null | Claude Code session id for the gate, or the server lifetime id for the MCP server. |
+| `ts` | string (ISO 8601 UTC) | When the decision was recorded. |
+| `actor` | string | Git-config email of the actor, or `"unknown"` if it could not be resolved. |
+| `feature` | string \| null | Feature the decision pertains to, if one was in scope. |
+| `repo` | string | Base name of the project root. |
+| `source` | `"gate"` \| `"mcp"` | Which subsystem emitted the entry. |
+| `tool` | string | The tool name (for example `Write` for the gate, `publish_document` for the MCP server). |
+| `decision` | `"allow"` \| `"block"` | The gate outcome. MCP entries are always `"allow"`. |
+
+The desktop app reads these files in the Audit tab, and `signoff-report` folds the gate allow and block counts into its org monitoring rows. See [Reporting & auditing](10-reporting.md).
+
+---
+
 ## MCP tools
 
 These tools are exposed by the MCP server (`@signoff/mcp-server`, bin `signoff-mcp`) to Claude Code. They are invoked by Claude Code during a workflow, not by hand.
@@ -161,8 +182,8 @@ These tools are exposed by the MCP server (`@signoff/mcp-server`, bin `signoff-m
 |---|---|---|---|
 | `publish_document` | `feature_name`, `document_type`, `document_path` | `category`, `tags`, `tier`, `ticket_id`, `ticket_url` | Registers the document in the vault, records a pending approval, and commits. No copy of the document is made; `document_path` is project-relative. `category` and `tier` are no-clobber suggestions (applied only if unset); `tags` are merged with existing tags. |
 | `submit_for_review` | `feature_name`, `document_type`, `document_path` | `category`, `tags`, `tier`, `ticket_id`, `ticket_url` | Alias for `publish_document`. Used by the workflow skill. Identical parameters and behaviour. |
-| `check_approval` | `feature_name`, `document_type` | — | Returns `status` (`pending`\|`in_review`\|`approved`\|`rejected`\|`not_found`), and optional `stale`, `missing_diagram`, `approved_by`, `approved_at` fields. Pulls latest vault state first. **Known limitation:** `document_type` only accepts `spec` or `plan`; passing `adr` returns an error. Use the SignOff desktop app to check ADR approval status. |
-| `list_pending` | (none) | — | Lists all documents in the vault currently awaiting review (status = `pending`). |
+| `check_approval` | `feature_name`, `document_type` |, | Returns `status` (`pending`\|`in_review`\|`approved`\|`rejected`\|`not_found`), and optional `stale`, `missing_diagram`, `approved_by`, `approved_at` fields. Pulls latest vault state first. **Known limitation:** `document_type` only accepts `spec` or `plan`; passing `adr` returns an error. Use the SignOff desktop app to check ADR approval status. |
+| `list_pending` | (none) |, | Lists all documents in the vault currently awaiting review (status = `pending`). |
 
 ### `publish_document` / `submit_for_review` parameter details
 
@@ -191,7 +212,7 @@ signoff-mcp
 
 ### `signoff-gate`
 
-The PreToolUse hook binary. Invoked by Claude Code automatically before every code-editing tool call. Fails closed — if the vault is unreadable or the feature's gating doc is not approved, the tool call is blocked. Not run by hand.
+The PreToolUse hook binary. Invoked by Claude Code automatically before every code-editing tool call. Fails closed, if the vault is unreadable or the feature's gating doc is not approved, the tool call is blocked. Not run by hand.
 
 ```bash
 signoff-gate
@@ -199,18 +220,22 @@ signoff-gate
 
 ### `signoff-report`
 
-Prints an approval-coverage report to stdout.
+Prints an approval-coverage report to stdout, plus an org monitoring section when an Anthropic Admin key is present.
 
 ```bash
-signoff-report [--vault <path>] [--format md|csv]
+signoff-report [--vault <path>] [--format md|csv] [--since <YYYY-MM-DD>] [--until <YYYY-MM-DD>]
 ```
 
 | Flag | Default | Description |
 |---|---|---|
 | `--vault <path>` | `./.signoff` (relative to cwd) | Path to the vault directory. |
-| `--format <md\|csv>` | `md` | Output format. `md` produces a Markdown table; `csv` produces comma-separated values. |
+| `--format <md\|csv>` | `md` | Output format. `md` produces Markdown tables; `csv` produces comma-separated values. |
+| `--since <YYYY-MM-DD>` | 30 days ago (UTC) | Start of the org monitoring window. |
+| `--until <YYYY-MM-DD>` | today (UTC) | End of the org monitoring window. |
 
-Exit codes: `0` on success, `1` on vault error, `2` if `--format` is not `md` or `csv`.
+The org monitoring section fuses local approvals and the audit log with Anthropic org usage data, keyed on actor email plus date. It is only populated when `ANTHROPIC_ADMIN_KEY` is set; without the key the command still runs and prints the local sections, marking the Anthropic columns as not configured.
+
+Exit codes: `0` on success (including when no Anthropic key is set), `1` on vault error, `2` if `--format` is not `md` or `csv`.
 
 ### `signoff-ci`
 
@@ -255,6 +280,7 @@ Uses the `VAULT_TOKEN` environment variable (if set) to authenticate the clone.
 | Variable | Used by | Description |
 |---|---|---|
 | `SIGNOFF_HOME` | All components | Overrides `~/.signoff` as the vaults registry and settings directory. Use for test isolation or multi-home setups. |
+| `ANTHROPIC_ADMIN_KEY` | `signoff-report` | Organization Admin API key that unlocks the org monitoring section (Claude Code Analytics + Compliance activity). Read from the environment only; never stored in the vault or logged. When absent, the report renders local sections only. |
 | `SIGNOFF_FEATURE` | `signoff-ci check` | Feature slug. Fallback when `--feature` is not passed. |
 | `SIGNOFF_PR_BODY` | `signoff-ci check` | Full PR body text. Fallback when `--pr-body` is not passed. Used to extract a `Signoff-Feature:` trailer. |
 | `SIGNOFF_BRANCH` | `signoff-ci check` | Branch name. Fallback when `--branch` is not passed. |
@@ -295,9 +321,9 @@ See [Feature tiers](06-feature-tiers.md) for full detail on when to choose each 
 
 ## See also
 
-- [Feature tiers](06-feature-tiers.md) — tier selection and gate behaviour
-- [Approval policy](05-approval-policy.md) — `approval_mode`, `min_approvals`, `required_approvers`
-- [Diagram gating](07-diagram-gating.md) — `require_diagram`
-- [CI enforcement](11-github-enforcement.md) — `signoff-ci` in GitHub Actions
-- [Reporting](10-reporting.md) — `signoff-report`
-- [Troubleshooting](13-troubleshooting.md) — common problems and fixes
+- [Feature tiers](06-feature-tiers.md), tier selection and gate behaviour
+- [Approval policy](05-approval-policy.md), `approval_mode`, `min_approvals`, `required_approvers`
+- [Diagram gating](07-diagram-gating.md), `require_diagram`
+- [CI enforcement](11-github-enforcement.md), `signoff-ci` in GitHub Actions
+- [Reporting](10-reporting.md), `signoff-report`
+- [Troubleshooting](13-troubleshooting.md), common problems and fixes

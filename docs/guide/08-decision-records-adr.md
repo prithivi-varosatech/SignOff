@@ -6,7 +6,7 @@ An ADR (architecture decision record) is a first-class document type in SignOff:
 
 ## What an ADR is
 
-Each feature has at most one ADR document — a single markdown file that accumulates dated decision sections over time. When you or Claude Code face a real design choice (a library, a data model, a significant tradeoff), the decision and its rationale get added to this file. The file grows as the feature evolves.
+Each feature has at most one ADR document, a single markdown file that accumulates dated decision sections over time. When you or Claude Code face a real design choice (a library, a data model, a significant tradeoff), the decision and its rationale get added to this file. The file grows as the feature evolves.
 
 ADR approval is independent of spec and plan approval. Reviewers can approve, comment on, or request changes to an ADR without affecting whether code can proceed.
 
@@ -18,7 +18,7 @@ The SignOff workflow skill in Claude Code writes and maintains the ADR automatic
 
 1. Writes or appends `docs/adr/<feature>-adr.md` in the project (one file per feature, each decision as a dated `## <decision>` section).
 2. Calls `publish_document(feature_name, "adr", document_path)` to push the ADR into the vault and submit it for review.
-3. On a later decision in the same feature, edits the same ADR file and calls `publish_document` again — re-publishing re-opens approval so reviewers can see what changed.
+3. On a later decision in the same feature, edits the same ADR file and calls `publish_document` again, re-publishing re-opens approval so reviewers can see what changed.
 
 You can also write and publish an ADR manually using the same call:
 
@@ -37,7 +37,7 @@ publish_document(
 A typical ADR file for a feature looks like:
 
 ```markdown
-# user-auth — Architecture decisions
+# user-auth Architecture decisions
 
 ## 2026-06-27: Use JWT for session tokens
 
@@ -58,7 +58,7 @@ A typical ADR file for a feature looks like:
 **Rationale:** PKCE mitigates authorization code interception without client secrets.
 ```
 
-There is no fixed schema for the body of each section — the format is up to the team. What matters is that it exists in the vault and is submitted for review.
+There is no fixed schema for the body of each section, the format is up to the team. What matters is that it exists in the vault and is submitted for review.
 
 ---
 
@@ -76,7 +76,7 @@ ADR approvers are configured separately from spec and plan approvers. In **Revie
 
 ## Why ADRs do not block code
 
-The gate (`signoff-gate`) checks only the gating artifact for the feature's tier — either the spec (light) or the plan (standard/heavy). It never checks ADR status. This is intentional: the ADR captures reasoning that reviewers should see, but an incomplete or unapproved ADR should not halt development. The spec and plan already establish that the work itself is sound.
+The gate (`signoff-gate`) checks only the gating artifact for the feature's tier, either the spec (light) or the plan (standard/heavy). It never checks ADR status. This is intentional: the ADR captures reasoning that reviewers should see, but an incomplete or unapproved ADR should not halt development. The spec and plan already establish that the work itself is sound.
 
 An ADR with no approvals, a pending ADR, or a missing ADR all result in the same gate behavior: code proceeds if the gating artifact is approved.
 
@@ -110,6 +110,6 @@ To check ADR approval status, use the SignOff desktop app: open the feature, go 
 
 ## See also
 
-- [Feature tiers](06-feature-tiers.md) — which artifact actually gates code
-- [Diagram gating](07-diagram-gating.md) — `require_diagram` applies to ADR too (off by default)
-- [Approval policy](05-approval-policy.md) — `approval_mode`, `min_approvals`, `required_approvers`
+- [Feature tiers](06-feature-tiers.md), which artifact actually gates code
+- [Diagram gating](07-diagram-gating.md), `require_diagram` applies to ADR too (off by default)
+- [Approval policy](05-approval-policy.md), `approval_mode`, `min_approvals`, `required_approvers`

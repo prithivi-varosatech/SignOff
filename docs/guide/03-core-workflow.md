@@ -6,11 +6,11 @@ This chapter describes the spec → plan → implement loop that SignOff enforce
 
 Every feature in a SignOff-enabled project moves through three stages before code can be written:
 
-1. **Spec** — describe what to build; publish for review; stop.
-2. **Plan** — describe how to build it; publish for review; stop.
-3. **Implement** — the gate opens; code edits are allowed.
+1. **Spec**: describe what to build; publish for review; stop.
+2. **Plan**: describe how to build it; publish for review; stop.
+3. **Implement**: the gate opens; code edits are allowed.
 
-Claude Code drives this loop. You (the developer) prompt the agent to start work on a feature. The agent writes documents, publishes them, and stops. You hand off to the reviewer. The reviewer approves in the SignOff desktop app. You come back to Claude Code and continue. The gate enforces each transition — it does not require you to remember the order yourself.
+Claude Code drives this loop. You (the developer) prompt the agent to start work on a feature. The agent writes documents, publishes them, and stops. You hand off to the reviewer. The reviewer approves in the SignOff desktop app. You come back to Claude Code and continue. The gate enforces each transition. It does not require you to remember the order yourself.
 
 The default tier is `standard`, which gates code on **plan** approval (spec must precede plan). See [Feature tiers](06-feature-tiers.md) for `light` and `heavy` tiers.
 
@@ -124,7 +124,7 @@ The gate (`signoff-gate`, the `@signoff/superpowers-hook` PreToolUse hook) inter
 
 **What you see when blocked:** Claude Code reports that the edit was blocked by the SignOff gate, and tells you which feature and document type need approval. The agent does not retry the edit.
 
-**The gate is fail-closed.** If the approval status is `pending`, `in_review`, `rejected`, or `not_found`, the gate blocks. A short sync delay between the reviewer's approval commit and your local vault can cause a brief `pending` window — the desktop app auto-syncs on a schedule (every 5 minutes by default), but you can run a **Sync** in the app or pull the vault remote to pick up the approval immediately, then try again.
+**The gate is fail-closed.** If the approval status is `pending`, `in_review`, `rejected`, or `not_found`, the gate blocks. A short sync delay between the reviewer's approval commit and your local vault can cause a brief `pending` window. The desktop app auto-syncs on a schedule (every 5 minutes by default), but you can run a **Sync** in the app or pull the vault remote to pick up the approval immediately, then try again.
 
 **Never bypass the gate with raw file writes.** If the agent uses a Bash command to write a file that the hook would have blocked, the gate is defeated. This is the behavior the gate is specifically designed to prevent. The agent should always call `publish_document` and stop, not work around the block.
 
@@ -140,9 +140,9 @@ The gate (`signoff-gate`, the `@signoff/superpowers-hook` PreToolUse hook) inter
 | `rejected` | A reviewer requested changes. The document needs to be revised and re-published. |
 | `not_found` | No document of this type has been published for this feature yet. |
 
-The `stale` flag is `true` when the document file has changed since the last publish — meaning approval may no longer cover the current content.
+The `stale` flag is `true` when the document file has changed since the last publish, meaning approval may no longer cover the current content.
 
-The `missing_diagram` flag is `true` when the workflow requires a diagram (`require_diagram: true` in `workflows.json`) and the document does not contain one. A missing diagram does not block publishing, but it prevents approval in the reviewer's UI — the **Approve** button is disabled until a diagram is present. If you see `missing_diagram: true` from `check_approval`, add a fenced ` ```mermaid ` block or an embedded image to the document and re-publish.
+The `missing_diagram` flag is `true` when the workflow requires a diagram (`require_diagram: true` in `workflows.json`) and the document does not contain one. A missing diagram does not block publishing, but it prevents approval in the reviewer's UI, the **Approve** button is disabled until a diagram is present. If you see `missing_diagram: true` from `check_approval`, add a fenced ` ```mermaid ` block or an embedded image to the document and re-publish.
 
 ## ADRs: non-blocking records
 
@@ -159,7 +159,7 @@ ADRs are non-blocking. A pending or absent ADR never stops the gate. The agent p
 
 When a new decision is made later, the agent edits the same ADR document (one per feature, with each decision as a dated `## <decision>` section) and re-publishes. Re-publishing re-opens the approval so reviewers see the document changed.
 
-> Note: `check_approval` currently accepts `spec` and `plan` only — it does not accept `adr` as a document type. `publish_document` accepts all three types.
+> Note: `check_approval` currently accepts `spec` and `plan` only. It does not accept `adr` as a document type. `publish_document` accepts all three types.
 
 ## Tickets
 
