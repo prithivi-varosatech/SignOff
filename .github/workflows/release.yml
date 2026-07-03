@@ -26,6 +26,13 @@ jobs:
       - name: Install
         run: npm ci
 
+      # Tests create real vaults via VaultManager.create(), which git-commits into
+      # them; a fresh runner has no git identity. Test-fixture identity only.
+      - name: Configure git identity (test fixtures commit to real vault repos)
+        run: |
+          git config --global user.email "ci@signoff.local"
+          git config --global user.name "SignOff CI"
+
       - name: Build libraries
         run: >-
           npm run build
