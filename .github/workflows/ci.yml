@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Cancel superseded runs on the same ref (e.g. rapid pushes to a PR).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # The libraries resolve @signoff/vault-core (and each other) via their
+      # published entry points (dist/), so tsc and cross-package test imports
+      # need dist present. Build the libs first; the desktop app's heavier
+      # electron-vite build is intentionally skipped here (its tests self-bundle
+      # the standalone tools via `bundle:tools`).
+      - name: Build libraries
+        run: >-
+          npm run build
+          --workspace @signoff/vault-core
+          --workspace @signoff/superpowers-hook
+          --workspace @signoff/mcp-server
+          --workspace @signoff/report
+          --workspace @signoff/ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test

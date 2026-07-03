@@ -1,0 +1,50 @@
+name: Release
+
+# Tag a release commit (e.g. `git tag v0.3.0 && git push --tags`) to build the
+# desktop dmg and publish a GitHub Release. npm publishing of the libraries is
+# intentionally NOT automated here — publish those manually (`npm login` then
+# `npm publish -w @signoff/<pkg>`) when you're ready.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # create the GitHub Release
+
+jobs:
+  release:
+    # macOS runner: electron-builder produces the .dmg on macOS.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build libraries
+        run: >-
+          npm run build
+          --workspace @signoff/vault-core
+          --workspace @signoff/superpowers-hook
+          --workspace @signoff/mcp-server
+          --workspace @signoff/report
+          --workspace @signoff/ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build desktop dmg
+        run: npm run build:installer --workspace @signoff/desktop
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" --generate-notes --title "${GITHUB_REF_NAME}" apps/desktop/release/*.dmg
