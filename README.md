@@ -1,10 +1,8 @@
 # SignOff
 
-**A markdown document review and approval platform for AI-assisted "vibe coding."**
+**A Human in the Loop platform for AI-assisted "vibe coding which offers spec and plan document reviewal and approval."**
 
 SignOff puts a human approval gate in front of spec and plan documents, so an AI agent such as Claude Code cannot start implementing until a human reviewer has signed off. The agent publishes a spec, a person reviews and approves it, and only then is the agent cleared to write code. Everything syncs over plain git, so there is no backend to run.
-
-> Repository: [`adhiraj4ai/signoff`](https://github.com/adhiraj4ai/signoff). The product is **SignOff**.
 
 > **📖 New to SignOff? Read the [Operation Guide](docs/guide/README.md).** It is a task oriented, chapter by chapter guide for developers, reviewers, and admins.
 
@@ -117,27 +115,8 @@ npx electron-builder@26 --linux AppImage deb    # Linux
 
 Windows and Linux installers can be cross built from macOS using the [`electronuserland/builder:wine`](https://hub.docker.com/r/electronuserland/builder) Docker image.
 
-## Project structure
-
-```
-signoff/
-├── packages/
-│   ├── vault-core/       # git + approval logic + audit log (TypeScript)
-│   ├── mcp-server/       # MCP server for Claude Code
-│   ├── superpowers-hook/ # the signoff-gate PreToolUse hook
-│   ├── report/           # signoff-report CLI (coverage + org monitoring)
-│   └── ci/               # signoff-ci required check
-├── apps/
-│   └── desktop/          # Electron + React reviewer app
-└── docs/                 # guide, design specs, and plans
-```
-
 ## Conventions
 
 - **ESM throughout**, TypeScript strict mode, `NodeNext` module resolution.
 - **Vitest** for tests, with real vaults created in temp dirs and no mocking of vault-core internals.
 - Commits use the **human user's git identity** resolved from system git config, never a bot signature.
-
-## Status
-
-`0.2.1`: the full pipeline works end to end. Expect rough edges and breaking changes before `1.0`.
