@@ -1,8 +1,15 @@
 import { execSync } from "node:child_process";
-import { build } from "esbuild";
+import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+// Resolve esbuild via CJS require rather than a bare ESM import: Node 26's ESM
+// resolver won't honor esbuild's legacy `main` field for the `esbuild` specifier
+// (it demands an index.js / exports map and throws ERR_MODULE_NOT_FOUND).
+// createRequire uses CommonJS resolution, which honors `main` on every Node.
+const require = createRequire(import.meta.url);
+const { build } = require("esbuild");
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const desktop = path.resolve(here, "..");
