@@ -11,3 +11,7 @@ docs/superpowers/
 .signoff/
 apps/desktop/release/
 apps/desktop/resources/tools/
+
+# Track all Claude Code project config in this repo.
+# Overrides the global ~/.config/git/ignore rule that would exclude settings.local.json.
+!.claude/settings.local.json
