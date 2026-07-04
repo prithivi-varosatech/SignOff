@@ -33,6 +33,7 @@ import {
   setFeatureTags,
   setFeatureTier,
   setFeatureTicket,
+  renameFeature,
   normalizeTier,
   type Tier,
   resolveDocPath,
@@ -502,6 +503,18 @@ export async function setFeatureTicketBridge(vaultPath: string, feature: string,
     await writeManifest(vaultPath, setFeatureTicket(await readManifest(vaultPath), feature, ticket))
     return { files: [manifestRelPath], message: ticket ? `chore: set ticket for ${feature}` : `chore: clear ticket for ${feature}` }
   })
+}
+
+export async function renameFeatureBridge(
+  vaultPath: string,
+  from: string,
+  to: string
+): Promise<ReviewResult> {
+  const { email } = await resolveVaultAuthor(vaultPath)
+  return transact(vaultPath, async () => ({
+    files: await renameFeature(vaultPath, from, to, email),
+    message: `feature: rename ${from} → ${to}`,
+  }))
 }
 
 export async function readDocument(vaultPath: string, feature: string, type: DocumentType): Promise<string> {

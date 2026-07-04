@@ -12,6 +12,7 @@ const actionLabel: Record<ApprovalHistoryEntry['action'], string> = {
   approved: 'Approved',
   requested_changes: 'Changes requested',
   reopened: 'Reopened',
+  renamed: 'Renamed',
 }
 
 function dotColor(action: ApprovalHistoryEntry['action']): string {

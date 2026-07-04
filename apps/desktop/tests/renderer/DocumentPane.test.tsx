@@ -14,6 +14,8 @@ const mockRecord: ApprovalRecord = {
   ],
 }
 
+const paneProps = { vaultPath: '/vault', feature: 'user-auth', type: 'spec' as const }
+
 beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(window.signoff.document.read).mockResolvedValue('# User Auth Spec\n\nThis is the spec.')
@@ -102,5 +104,102 @@ describe('DocumentPane', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/disk full/i))
     // editor still open (textarea still present, content not committed to read view)
     expect(screen.getByRole('textbox')).toBeInTheDocument()
+  })
+
+  it('renders the sidebar toggle first in the header and calls onToggleSidebar', async () => {
+    const paneProps = { vaultPath: '/vault', feature: 'user-auth', type: 'spec' as const }
+    const onToggle = vi.fn()
+    render(<DocumentPane {...paneProps} sidebarOpen onToggleSidebar={onToggle} />)
+    await waitFor(() => screen.getByRole('heading', { name: /user auth spec/i }))
+    const btn = screen.getByRole('button', { name: 'Hide sidebar' })
+    expect(btn).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(btn)
+    expect(onToggle).toHaveBeenCalled()
+  })
+
+  it('zoom controls change the content wrapper zoom and persist', async () => {
+    const paneProps = { vaultPath: '/vault', feature: 'user-auth', type: 'spec' as const }
+    render(<DocumentPane {...paneProps} />)
+    await waitFor(() => screen.getByRole('heading', { name: /user auth spec/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Increase font size' }))
+    expect(localStorage.getItem('signoff.contentZoom')).toBe('1.1')
+    fireEvent.click(screen.getByRole('button', { name: 'Reset font size' }))
+    expect(localStorage.getItem('signoff.contentZoom')).toBe('1')
+  })
+
+  it('renders the floating Comment button outside the zoom-scaled wrapper (regression: fixed-position offset at zoom != 1)', async () => {
+    // A `position: fixed` element nested inside a CSS `zoom`-ed ancestor gets its
+    // coordinates scaled a second time by Chromium, so the Comment button must be a
+    // sibling of the zoom wrapper, not a descendant of it. Drive a real text
+    // selection so the button actually mounts, then assert on DOM containment.
+    const onComment = vi.fn()
+    render(<DocumentPane {...paneProps} onComment={onComment} />)
+    await waitFor(() => screen.getByRole('heading', { name: /user auth spec/i }))
+
+    const paragraph = screen.getByText('This is the spec.')
+    const textNode = paragraph.firstChild as Text
+    const range = document.createRange()
+    range.setStart(textNode, 0)
+    range.setEnd(textNode, 4) // "This"
+    // jsdom implements no layout, so Range has no getBoundingClientRect — stub it
+    // the way Element's own (jsdom-provided) getBoundingClientRect behaves: an
+    // all-zero rect. handleTextSelection only needs the call to succeed here;
+    // this test asserts DOM structure, not pixel coordinates.
+    range.getBoundingClientRect = () =>
+      ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) }) as DOMRect
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+
+    fireEvent.mouseUp(paragraph)
+
+    // exact match — the per-heading "Comment on ..." affordance also matches /comment/i
+    const button = await screen.findByRole('button', { name: 'Comment' })
+    expect(button).toHaveStyle({ position: 'fixed' })
+
+    // jsdom's CSSOM doesn't recognize `zoom` as a CSS property, so it never shows up
+    // in the serialized `style` attribute (only as a live JS property) — select the
+    // wrapper by its distinguishing class combo instead of `[style*="zoom"]`.
+    const zoomWrapper = document.querySelector('.flex-1.flex.flex-col.min-h-0.overflow-hidden')
+    expect(zoomWrapper).not.toBeNull()
+    expect((zoomWrapper as HTMLElement).style.zoom).toBe('1')
+    expect(zoomWrapper as Element).not.toContainElement(button)
+  })
+
+  describe('feature rename', () => {
+    it('saves on Enter via onRename and exits edit mode', async () => {
+      const onRename = vi.fn().mockResolvedValue(null)
+      render(<DocumentPane {...paneProps} feature="old-name" onRename={onRename} />)
+      await waitFor(() => screen.getByRole('button', { name: 'Rename feature' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Rename feature' }))
+      const input = screen.getByRole('textbox', { name: 'Feature name' })
+      expect(input).toHaveValue('old-name') // raw slug, not humanized
+      fireEvent.change(input, { target: { value: 'new-name' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+      await waitFor(() => expect(onRename).toHaveBeenCalledWith('new-name'))
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Feature name' })).not.toBeInTheDocument())
+    })
+
+    it('shows the error inline and stays in edit mode on failure', async () => {
+      const onRename = vi.fn().mockResolvedValue('feature "new-name" already exists')
+      render(<DocumentPane {...paneProps} feature="old-name" onRename={onRename} />)
+      await waitFor(() => screen.getByRole('button', { name: 'Rename feature' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Rename feature' }))
+      const input = screen.getByRole('textbox', { name: 'Feature name' })
+      fireEvent.change(input, { target: { value: 'new-name' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/already exists/))
+      expect(screen.getByRole('textbox', { name: 'Feature name' })).toBeInTheDocument()
+    })
+
+    it('Escape cancels without calling onRename', async () => {
+      const onRename = vi.fn()
+      render(<DocumentPane {...paneProps} feature="old-name" onRename={onRename} />)
+      await waitFor(() => screen.getByRole('button', { name: 'Rename feature' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Rename feature' }))
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Feature name' }), { key: 'Escape' })
+      expect(onRename).not.toHaveBeenCalled()
+      expect(screen.queryByRole('textbox', { name: 'Feature name' })).not.toBeInTheDocument()
+    })
   })
 })

@@ -43,6 +43,7 @@ import {
   setFeatureTagsBridge,
   setFeatureTierBridge,
   setFeatureTicketBridge,
+  renameFeatureBridge,
   readConfigBridge,
   updateConfigBridge,
 } from './vault-bridge.js'
@@ -173,6 +174,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('feature:set-tags', (_e, { vaultPath, feature, tags }) => setFeatureTagsBridge(vaultPath, feature, tags))
   ipcMain.handle('feature:set-tier', (_e, { vaultPath, feature, tier }) => setFeatureTierBridge(vaultPath, feature, tier))
   ipcMain.handle('feature:set-ticket', (_e, { vaultPath, feature, ticket }) => setFeatureTicketBridge(vaultPath, feature, ticket))
+  ipcMain.handle('feature:rename', (_e, { vaultPath, from, to }) => renameFeatureBridge(vaultPath, from, to))
   ipcMain.handle('document:read', (_e, { vaultPath, feature, type }) => readDocument(vaultPath, feature, type))
   ipcMain.handle('document:write', (_e, { vaultPath, feature, type, content }) =>
     writeDocument(vaultPath, feature, type, content)

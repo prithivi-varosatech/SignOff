@@ -396,11 +396,16 @@ export function Sidebar({
             onClick={() => onOpenSettings?.()}
             title="Settings"
             aria-label="Settings"
-            className="w-9 h-full self-stretch grid place-items-center rounded-lg border border-railfg/[0.08] bg-railfg/[0.04] text-railfg/45 hover:text-railfg hover:bg-railfg/[0.07] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
+            className="shrink-0 self-stretch w-9 grid place-items-center rounded-lg border border-railfg/[0.08] bg-railfg/[0.04] text-railfg/45 hover:text-railfg hover:bg-railfg/[0.07] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
           >
+            {/* Toothed gear: outer cog path + hub circle, consistent with the 1.3-stroke icon set */}
             <svg viewBox="0 0 16 16" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.3">
+              <path
+                d="M6.6 1.9a1.4 1.4 0 0 1 2.8 0l.1.6a5.6 5.6 0 0 1 1.2.7l.6-.2a1.4 1.4 0 0 1 1.4 2.4l-.5.4a5.6 5.6 0 0 1 0 1.4l.5.4a1.4 1.4 0 0 1-1.4 2.4l-.6-.2a5.6 5.6 0 0 1-1.2.7l-.1.6a1.4 1.4 0 0 1-2.8 0l-.1-.6a5.6 5.6 0 0 1-1.2-.7l-.6.2a1.4 1.4 0 0 1-1.4-2.4l.5-.4a5.6 5.6 0 0 1 0-1.4l-.5-.4a1.4 1.4 0 0 1 1.4-2.4l.6.2a5.6 5.6 0 0 1 1.2-.7z"
+                transform="translate(1 1) scale(0.875)"
+                strokeLinejoin="round"
+              />
               <circle cx="8" cy="8" r="2" />
-              <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M13 3l-1.4 1.4M4.4 11.6L3 13" strokeLinecap="round" />
             </svg>
           </button>
         </div>

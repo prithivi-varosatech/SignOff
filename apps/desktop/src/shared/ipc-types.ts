@@ -160,7 +160,7 @@ export type IpcChannels =
   | 'vault:read-config' | 'vault:update-config'
   | 'features:list'
   | 'categories:list' | 'categories:upsert' | 'categories:remove'
-  | 'feature:set-category' | 'feature:set-tags' | 'feature:set-tier' | 'feature:set-ticket'
+  | 'feature:set-category' | 'feature:set-tags' | 'feature:set-tier' | 'feature:set-ticket' | 'feature:rename'
   | 'document:read' | 'document:write' | 'document:get-approval' | 'document:is-stale' | 'document:get-status'
   | 'audit:read'
   | 'review:action'
@@ -200,6 +200,7 @@ export interface SignoffAPI {
     setTags(vaultPath: string, feature: string, tags: string[]): Promise<ReviewResult>
     setTier(vaultPath: string, feature: string, tier: Tier): Promise<ReviewResult>
     setTicket(vaultPath: string, feature: string, ticket: Ticket | null): Promise<ReviewResult>
+    rename(vaultPath: string, from: string, to: string): Promise<ReviewResult>
   }
   categories: {
     list(vaultPath: string): Promise<Category[]>

@@ -6,7 +6,8 @@ export type ApprovalAction =
   | "started_review"
   | "approved"
   | "requested_changes"
-  | "reopened";
+  | "reopened"
+  | "renamed";
 
 export type ApprovalStatus =
   | "pending"

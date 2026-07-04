@@ -3,23 +3,23 @@ import '@testing-library/jest-dom'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { StatusBar } from '@renderer/components/StatusBar'
 
+const props = {
+  vaultPath: '/v',
+  vaultName: 'My Vault',
+  syncKey: 0,
+  lastSyncedAt: null,
+  syncing: false,
+  autoSyncMs: 0,
+  onSetAutoSync: () => {},
+  onSyncNow: () => {},
+  onOpenSourceControl: () => {},
+  onSwitchVault: () => {},
+  theme: 'light',
+  onSetTheme: () => {},
+}
+
 function renderBar() {
-  return render(
-    <StatusBar
-      vaultPath="/v"
-      vaultName="My Vault"
-      syncKey={0}
-      lastSyncedAt={null}
-      syncing={false}
-      autoSyncMs={0}
-      onSetAutoSync={() => {}}
-      onSyncNow={() => {}}
-      onOpenSourceControl={() => {}}
-      onSwitchVault={() => {}}
-      theme="light"
-      onSetTheme={() => {}}
-    />
-  )
+  return render(<StatusBar {...props} rightOpen onToggleRight={() => {}} />)
 }
 
 beforeEach(() => {
@@ -100,5 +100,13 @@ describe('StatusBar consolidated git cluster', () => {
     fireEvent.click(btn)
     await waitFor(() => expect(screen.getByRole('dialog', { name: /set up claude code/i })).toBeInTheDocument())
     await waitFor(() => expect(window.signoff.install.status).toHaveBeenCalledWith('/v'))
+  })
+})
+
+describe('StatusBar sidebar toggle', () => {
+  it('has no sidebar toggle; inspector toggle remains', () => {
+    render(<StatusBar {...props} rightOpen onToggleRight={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: /sidebar/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /inspector/i })).toBeInTheDocument()
   })
 })

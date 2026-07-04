@@ -4,6 +4,7 @@ import { Sidebar } from './components/Sidebar'
 import { DocumentPane } from './components/DocumentPane'
 import { Inspector } from './components/Inspector'
 import { StatusBar } from './components/StatusBar'
+import { PanelIcon } from './components/PanelIcon'
 import { GitPanel } from './components/GitPanel'
 import { CategoryManager } from './components/CategoryManager'
 import { SettingsModal } from './components/SettingsModal'
@@ -25,10 +26,13 @@ export function SelectedDocument({
   categories,
   reloadKey,
   inspectorOpen,
+  sidebarOpen,
+  onToggleSidebar,
   onSelectType,
   onActionComplete,
   onChanged,
   onManageCategories,
+  onRename,
 }: {
   vaultPath: string
   featureEntry: FeatureEntry
@@ -39,10 +43,15 @@ export function SelectedDocument({
   reloadKey: number
   /** When false, the right-hand Inspector is collapsed out of view. */
   inspectorOpen: boolean
+  /** Whether the left sidebar is open (forwarded to DocumentPane's header toggle). */
+  sidebarOpen: boolean
+  onToggleSidebar: () => void
   onSelectType: (type: DocumentType) => void
   onActionComplete: ActionDone
   onChanged: () => void
   onManageCategories?: () => void
+  /** Raised when the reader saves a feature rename from DocumentPane's header. */
+  onRename?: (to: string) => Promise<string | null>
 }): React.ReactElement {
   const feature = featureEntry.name
   const [record, setRecord] = useState<ApprovalRecord | null | undefined>(undefined)
@@ -112,6 +121,9 @@ export function SelectedDocument({
         onComment={(r) => setCommentReq((prev) => ({ ...r, nonce: (prev?.nonce ?? 0) + 1 }))}
         commentsVersion={commentsVersion}
         onFocusSection={(slug) => setCommentReq((prev) => ({ slug, text: '', nonce: (prev?.nonce ?? 0) + 1 }))}
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={onToggleSidebar}
+        onRename={onRename}
       />
       {inspectorOpen && (
         <Inspector
@@ -373,7 +385,16 @@ export function App(): React.ReactElement {
         )}
         <div className="flex-1 flex flex-col overflow-hidden min-w-0">
           {!active ? (
-            <div className="flex-1 grid place-items-center px-8">
+            <div className="relative flex-1 grid place-items-center px-8">
+              <button
+                onClick={() => setLeftOpen((o) => !o)}
+                title={leftOpen ? 'Hide sidebar' : 'Show sidebar'}
+                aria-label={leftOpen ? 'Hide sidebar' : 'Show sidebar'}
+                aria-pressed={leftOpen}
+                className="absolute top-2 left-2 grid place-items-center w-7 h-7 rounded-md text-muted hover:text-iris-ink hover:bg-iris-soft transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
+              >
+                <PanelIcon side="left" filled={leftOpen} />
+              </button>
               <div className="text-center max-w-sm">
                 <div className="mx-auto w-11 h-11 grid place-items-center rounded-xl bg-surface border border-border shadow-panel text-xl">
                   📄
@@ -394,10 +415,26 @@ export function App(): React.ReactElement {
               categories={state.categories}
               reloadKey={syncKey}
               inspectorOpen={rightOpen}
+              sidebarOpen={leftOpen}
+              onToggleSidebar={() => setLeftOpen((o) => !o)}
               onSelectType={selectType}
               onActionComplete={onActionComplete}
               onChanged={refresh}
               onManageCategories={() => setManagerOpen(true)}
+              onRename={async (to) => {
+                try {
+                  const res = await window.signoff.features.rename(state.vaultPath, active.feature, to)
+                  if (res.conflict) return res.reason ?? 'sync conflict — resync and retry'
+                  // Refresh before re-selecting: `onSelectFeature` looks the new name up
+                  // in the current feature list, which still has the old name until the
+                  // list is re-fetched.
+                  await refresh()
+                  onSelectFeature(to, active.type)
+                  return null
+                } catch (e) {
+                  return e instanceof Error ? e.message : String(e)
+                }
+              }}
             />
           ) : null}
         </div>
@@ -442,9 +479,7 @@ export function App(): React.ReactElement {
         onSyncNow={syncNow}
         onOpenSourceControl={() => setShowGit(true)}
         onSwitchVault={closeVault}
-        leftOpen={leftOpen}
         rightOpen={rightOpen}
-        onToggleLeft={() => setLeftOpen((o) => !o)}
         onToggleRight={() => setRightOpen((o) => !o)}
       />
       {showGit && <GitPanel vaultPath={state.vaultPath} onClose={() => setShowGit(false)} />}

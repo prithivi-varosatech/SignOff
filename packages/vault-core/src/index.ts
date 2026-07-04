@@ -92,6 +92,9 @@ export { commentsRelPath, readComments, writeComments, addThread, addReply, setR
 export type { ActiveFeature } from "./activeFeature.js";
 export { writeActiveFeature, readActiveFeature } from "./activeFeature.js";
 
+// Feature rename (manifest, approvals, comments, active pointer)
+export { renameFeature } from "./rename.js";
+
 // Git
 export {
   initVaultRepo, stageAndCommit, pullLatest, pushToRemote, getHeadSha,

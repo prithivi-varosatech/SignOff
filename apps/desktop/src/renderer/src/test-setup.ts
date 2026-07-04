@@ -47,6 +47,7 @@ const mockSignoff: SignoffAPI = {
     setTags: vi.fn(),
     setTier: vi.fn(),
     setTicket: vi.fn(),
+    rename: vi.fn(),
   },
   categories: {
     list: vi.fn().mockResolvedValue([]),

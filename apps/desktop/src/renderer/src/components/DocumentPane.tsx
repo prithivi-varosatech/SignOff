@@ -6,7 +6,9 @@ import rehypeHighlight from 'rehype-highlight'
 import type { ApprovalStatus, DocumentType, ReviewResult } from '@shared/ipc-types'
 import { humanizeFeature } from '../lib/feature'
 import { slugifyHeading } from '../lib/headings.js'
+import { useContentZoom } from '../hooks/useContentZoom'
 import { MermaidDiagram } from './MermaidDiagram'
+import { PanelIcon } from './PanelIcon'
 
 /** A request to comment on part of the document, raised from a heading button
  *  or a text selection. `quote` is the selected text (Word-style inline comment). */
@@ -167,6 +169,14 @@ interface Props {
   commentsVersion?: number
   /** Raised when a commented (highlighted) span is clicked, to open its thread. */
   onFocusSection?: (slug: string) => void
+  /** Whether the left sidebar is open (drives the optional toggle in the header). */
+  sidebarOpen?: boolean
+  /** Raised when the header's sidebar toggle is clicked. Toggle is only rendered when supplied. */
+  onToggleSidebar?: () => void
+  /** Raised when the reader saves a rename of the open feature's slug. Resolves
+   *  null on success or an error message on failure. The rename pencil is only
+   *  rendered when supplied. */
+  onRename?: (to: string) => Promise<string | null>
 }
 
 function statusDot(status: DocStatus): string {
@@ -234,8 +244,33 @@ export function DocumentPane({
   onComment,
   commentsVersion,
   onFocusSection,
+  sidebarOpen,
+  onToggleSidebar,
+  onRename,
 }: Props): React.ReactElement {
   const tabs = docTypes ?? [{ type, status: 'not_found' as DocStatus }]
+  const [editingName, setEditingName] = useState(false)
+  const [nameDraft, setNameDraft] = useState(feature)
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(false)
+
+  async function submitRename(): Promise<void> {
+    const to = nameDraft.trim()
+    if (!to || to === feature) {
+      setEditingName(false)
+      setNameError(null)
+      return
+    }
+    setRenaming(true)
+    const err = (await onRename?.(to)) ?? null
+    setRenaming(false)
+    if (err) {
+      setNameError(err)
+    } else {
+      setEditingName(false)
+      setNameError(null)
+    }
+  }
   const [content, setContent] = useState<string | null>(null)
   const [view, setView] = useState<ViewMode>('read')
   const [draft, setDraft] = useState('')
@@ -245,6 +280,7 @@ export function DocumentPane({
   // Full width is the default reading layout; remembered across sessions.
   const [fullWidth, setFullWidth] = useState(() => localStorage.getItem('signoff.fullWidth') !== 'false')
   const [marks, setMarks] = useState<QuoteMark[]>([])
+  const { zoom, zoomIn, zoomOut, reset: resetZoom } = useContentZoom()
 
   useEffect(() => {
     localStorage.setItem('signoff.fullWidth', String(fullWidth))
@@ -443,9 +479,64 @@ export function DocumentPane({
       <header className="bg-surface border-b border-border">
         <div className="max-w-[1100px] mx-auto w-full px-6 py-2.5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
-            <h1 className="text-[13.5px] font-semibold text-fg truncate" title={humanizeFeature(feature)}>
-              {humanizeFeature(feature)}
-            </h1>
+            {onToggleSidebar && (
+              <button
+                onClick={onToggleSidebar}
+                title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+                aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+                aria-pressed={sidebarOpen}
+                className="shrink-0 grid place-items-center w-7 h-7 rounded-md text-muted hover:text-iris-ink hover:bg-iris-soft transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
+              >
+                <PanelIcon side="left" filled={!!sidebarOpen} />
+              </button>
+            )}
+            {editingName ? (
+              <span className="flex items-center gap-2 min-w-0">
+                <input
+                  aria-label="Feature name"
+                  value={nameDraft}
+                  autoFocus
+                  disabled={renaming}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void submitRename()
+                    if (e.key === 'Escape') {
+                      setEditingName(false)
+                      setNameError(null)
+                    }
+                  }}
+                  className="text-[13.5px] font-semibold text-fg bg-app border border-border rounded-md px-2 py-0.5 w-56 focus:outline-none focus:ring-1 focus:ring-iris"
+                />
+                {nameError && (
+                  <span role="alert" className="text-[11.5px] text-stop truncate max-w-[220px]" title={nameError}>
+                    {nameError}
+                  </span>
+                )}
+              </span>
+            ) : (
+              <span className="group flex items-center gap-1.5 min-w-0">
+                <h1 className="text-[13.5px] font-semibold text-fg truncate" title={humanizeFeature(feature)}>
+                  {humanizeFeature(feature)}
+                </h1>
+                {onRename && (
+                  <button
+                    onClick={() => {
+                      setNameDraft(feature)
+                      setNameError(null)
+                      setEditingName(true)
+                    }}
+                    title="Rename feature"
+                    aria-label="Rename feature"
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 grid place-items-center w-6 h-6 rounded-md text-muted hover:text-iris-ink hover:bg-iris-soft transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
+                  >
+                    <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.3">
+                      <path d="M9.5 3.5l3 3L5 14l-3.5.5L2 11l7.5-7.5z" strokeLinejoin="round" />
+                      <path d="M8.5 4.5l3 3" />
+                    </svg>
+                  </button>
+                )}
+              </span>
+            )}
             {/* Doc-type tabs — segmented control on a bg-app track */}
             <div className="flex items-center gap-1 bg-app p-1 rounded-lg border border-border">
               {tabs.map((t) => {
@@ -487,6 +578,11 @@ export function DocumentPane({
                 setFullWidth((v) => !v)
               )}
             <span className="w-px h-5 bg-border mx-1" />
+            {formatBtn('Decrease font size', <span className="text-[11px] font-semibold">A−</span>, zoomOut)}
+            {formatBtn('Increase font size', <span className="text-[13px] font-semibold">A+</span>, zoomIn)}
+            {zoom !== 1 &&
+              formatBtn('Reset font size', <span className="text-[11px]">{Math.round(zoom * 100)}%</span>, resetZoom)}
+            <span className="w-px h-5 bg-border mx-1" />
             {/* View-mode — segmented control, active = iris */}
             <div className="flex items-center gap-0.5 bg-app rounded-lg p-1 border border-border">
               {viewBtn('read', 'Read', ReadIcon)}
@@ -521,69 +617,75 @@ export function DocumentPane({
         </div>
       </header>
 
-      {view === 'read' && (
-        <div
-          ref={readRef}
-          className="flex-1 overflow-y-auto px-6 py-8"
-          onMouseUp={handleTextSelection}
-          onMouseDown={() => setSelection(null)}
-          onScroll={() => selection && setSelection(null)}
-          onClick={handleDocClick}
-        >
-          {fullWidth ? (
-            <article className="doc mx-auto w-full max-w-none bg-surface border border-border rounded-xl shadow-panel px-10 py-10">
-              <Markdown content={content} onComment={onComment} marks={marks} />
-            </article>
-          ) : (
-            <article className="doc mx-auto w-full max-w-[680px] bg-surface border border-border rounded-xl shadow-panel px-10 py-10">
-              <Markdown content={content} onComment={onComment} marks={marks} />
-            </article>
-          )}
-          {selection && onComment && (
-            <button
-              type="button"
-              onMouseDown={(e) => {
-                // Keep the selection alive and stop the container's onMouseDown
-                // (which clears it) from unmounting this button before the click.
-                e.preventDefault()
-                e.stopPropagation()
-              }}
-              onClick={commentOnSelection}
-              style={{ position: 'fixed', left: selection.x, top: selection.y - 10 }}
-              className="z-50 -translate-x-1/2 -translate-y-full flex items-center gap-1.5 rounded-lg bg-iris text-white text-[12px] font-medium px-2.5 py-1.5 shadow-panel hover:bg-iris-ink transition motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
-            >
-              <CommentGlyph />
-              Comment
-            </button>
-          )}
-        </div>
-      )}
+      <div className="flex-1 flex flex-col min-h-0 overflow-hidden" style={{ zoom }}>
+        {view === 'read' && (
+          <div
+            ref={readRef}
+            className="flex-1 overflow-y-auto px-6 py-8"
+            onMouseUp={handleTextSelection}
+            onMouseDown={() => setSelection(null)}
+            onScroll={() => selection && setSelection(null)}
+            onClick={handleDocClick}
+          >
+            {fullWidth ? (
+              <article className="doc mx-auto w-full max-w-none bg-surface border border-border rounded-xl shadow-panel px-10 py-10">
+                <Markdown content={content} onComment={onComment} marks={marks} />
+              </article>
+            ) : (
+              <article className="doc mx-auto w-full max-w-[680px] bg-surface border border-border rounded-xl shadow-panel px-10 py-10">
+                <Markdown content={content} onComment={onComment} marks={marks} />
+              </article>
+            )}
+          </div>
+        )}
 
-      {view === 'edit' && (
-        <textarea
-          ref={textareaRef}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          spellCheck={false}
-          className="flex-1 resize-none bg-surface font-mono text-[13px] leading-relaxed text-fg/90 px-8 py-8 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-iris/40"
-        />
-      )}
-
-      {view === 'split' && (
-        <div className="flex-1 flex min-h-0">
+        {view === 'edit' && (
           <textarea
             ref={textareaRef}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             spellCheck={false}
-            className="w-1/2 resize-none bg-surface font-mono text-[13px] leading-relaxed text-fg/90 px-6 py-6 border-r border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-iris/40"
+            className="flex-1 resize-none bg-surface font-mono text-[13px] leading-relaxed text-fg/90 px-8 py-8 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-iris/40"
           />
-          <div className="w-1/2 overflow-y-auto bg-app px-6 py-6">
-            <article className="doc mx-auto w-full max-w-[680px] bg-surface border border-border rounded-xl shadow-panel px-8 py-8">
-              <Markdown content={draft} />
-            </article>
+        )}
+
+        {view === 'split' && (
+          <div className="flex-1 flex min-h-0">
+            <textarea
+              ref={textareaRef}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              spellCheck={false}
+              className="w-1/2 resize-none bg-surface font-mono text-[13px] leading-relaxed text-fg/90 px-6 py-6 border-r border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-iris/40"
+            />
+            <div className="w-1/2 overflow-y-auto bg-app px-6 py-6">
+              <article className="doc mx-auto w-full max-w-[680px] bg-surface border border-border rounded-xl shadow-panel px-8 py-8">
+                <Markdown content={draft} />
+              </article>
+            </div>
           </div>
-        </div>
+        )}
+      </div>
+      {/* Rendered as a sibling of the zoom-scaled wrapper above (not inside it): a
+          `position: fixed` element nested inside a CSS `zoom`-ed ancestor has its
+          coordinates scaled by the zoom factor in Chromium, which would double-apply
+          zoom to selection.x/y and offset the button from the actual selection. */}
+      {view === 'read' && selection && onComment && (
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            // Keep the selection alive and stop the container's onMouseDown
+            // (which clears it) from unmounting this button before the click.
+            e.preventDefault()
+            e.stopPropagation()
+          }}
+          onClick={commentOnSelection}
+          style={{ position: 'fixed', left: selection.x, top: selection.y - 10 }}
+          className="z-50 -translate-x-1/2 -translate-y-full flex items-center gap-1.5 rounded-lg bg-iris text-white text-[12px] font-medium px-2.5 py-1.5 shadow-panel hover:bg-iris-ink transition motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
+        >
+          <CommentGlyph />
+          Comment
+        </button>
       )}
     </div>
   )

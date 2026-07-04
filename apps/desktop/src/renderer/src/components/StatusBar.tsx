@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { SyncState } from '@shared/ipc-types'
 import { InstallPanel } from './InstallPanel'
+import { PanelIcon } from './PanelIcon'
 
 const PROJECT_DOCS_URL = 'https://github.com/adhiraj4ai/signoff'
 
@@ -15,10 +16,8 @@ interface Props {
   onSyncNow: () => void
   onOpenSourceControl: () => void
   onSwitchVault: () => void
-  /** Panel visibility + toggles for the left (sidebar) and right (inspector) rails. */
-  leftOpen: boolean
+  /** Panel visibility + toggle for the right (inspector) rail. */
   rightOpen: boolean
-  onToggleLeft: () => void
   onToggleRight: () => void
 }
 
@@ -59,9 +58,7 @@ export function StatusBar({
   onSyncNow,
   onOpenSourceControl,
   onSwitchVault,
-  leftOpen,
   rightOpen,
-  onToggleLeft,
   onToggleRight,
 }: Props): React.ReactElement {
   const [remote, setRemote] = useState<string | null>(null)
@@ -126,18 +123,6 @@ export function StatusBar({
       ref={barRef}
       className="relative h-7 shrink-0 bg-rail border-t border-border flex items-stretch text-[11px] font-mono text-muted"
     >
-      {/* Toggle the left sidebar */}
-      <button
-        className={cls}
-        onClick={onToggleLeft}
-        title={leftOpen ? 'Hide sidebar' : 'Show sidebar'}
-        aria-label={leftOpen ? 'Hide sidebar' : 'Show sidebar'}
-        aria-pressed={leftOpen}
-      >
-        <PanelIcon side="left" filled={leftOpen} />
-      </button>
-      <Sep />
-
       {/* Identity */}
       <button className={cls} onClick={() => setOpen(open === 'identity' ? null : 'identity')} title="Reviewer identity">
         <span className="w-1.5 h-1.5 rounded-full bg-ok" />
@@ -278,26 +263,6 @@ function BookIcon(): React.ReactElement {
   return (
     <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.3">
       <path d="M8 3.5C6.5 2.5 4 2.5 2.5 3v9C4 11.5 6.5 11.5 8 12.5M8 3.5c1.5-1 4-1 5.5-.5v9c-1.5-.5-4-.5-5.5.5M8 3.5v9" strokeLinejoin="round" />
-    </svg>
-  )
-}
-function PanelIcon({ side, filled }: { side: 'left' | 'right'; filled: boolean }): React.ReactElement {
-  // A window frame with one rail highlighted; the rail fills when that panel is open.
-  return (
-    <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.3">
-      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75" />
-      <line x1={side === 'left' ? '6' : '10'} y1="2.75" x2={side === 'left' ? '6' : '10'} y2="13.25" />
-      {filled && (
-        <rect
-          x={side === 'left' ? '1.75' : '10'}
-          y="2.75"
-          width="4.25"
-          height="10.5"
-          rx="1.75"
-          fill="currentColor"
-          stroke="none"
-        />
-      )}
     </svg>
   )
 }

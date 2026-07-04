@@ -37,6 +37,7 @@ const api: SignoffAPI = {
       ipcRenderer.invoke('feature:set-tier', { vaultPath, feature, tier }),
     setTicket: (vaultPath, feature, ticket) =>
       ipcRenderer.invoke('feature:set-ticket', { vaultPath, feature, ticket }),
+    rename: (vaultPath, from, to) => ipcRenderer.invoke('feature:rename', { vaultPath, from, to }),
   },
   categories: {
     list: (vaultPath) => ipcRenderer.invoke('categories:list', { vaultPath }),

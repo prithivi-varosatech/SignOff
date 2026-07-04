@@ -8,6 +8,15 @@ const features: FeatureEntry[] = [
   { name: 'payment-gw', spec: 'rejected', plan: 'not_found', adr: 'not_found', category: null, tags: [], tier: 'standard', ticket: null, paths: {} },
 ]
 
+// Built from Sidebar's required Props: vaultName, features, selected, onSelect, onSync.
+const requiredProps = {
+  vaultName: 'vault',
+  features: [] as FeatureEntry[],
+  selected: null,
+  onSelect: () => {},
+  onSync: () => {},
+}
+
 describe('Sidebar', () => {
   it('renders vault name', () => {
     render(<Sidebar vaultName="project-alpha" features={[]} selected={null} onSelect={() => {}} onSync={() => {}} />)
@@ -118,6 +127,21 @@ describe('Sidebar', () => {
       />
     )
     fireEvent.click(screen.getByLabelText('Settings'))
+    expect(onOpenSettings).toHaveBeenCalled()
+  })
+
+  it('renders the settings gear button aligned like Pull latest and opens settings', () => {
+    const onOpenSettings = vi.fn()
+    render(<Sidebar {...requiredProps} onOpenSettings={onOpenSettings} />)
+    const settings = screen.getByRole('button', { name: 'Settings' })
+    const pull = screen.getByRole('button', { name: 'Pull latest' })
+    // identical sizing classes as the neighboring button
+    expect(settings.className).toContain('shrink-0 self-stretch w-9')
+    expect(settings.className).not.toContain('h-full')
+    expect(pull.className).toContain('shrink-0 self-stretch w-9')
+    // gear glyph, not the old sun (the old icon had rays drawn as 8 line segments in one path)
+    expect(settings.querySelector('svg path[d*="M8 1v2"]')).toBeNull()
+    fireEvent.click(settings)
     expect(onOpenSettings).toHaveBeenCalled()
   })
 
