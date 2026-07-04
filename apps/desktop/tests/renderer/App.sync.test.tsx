@@ -87,11 +87,14 @@ describe('App: manual sync refreshes the feature list (#issue1)', () => {
     fireEvent.click(screen.getByTitle('Pull and push now'))
 
     // the newly-arrived feature carries the New badge
-    const newRow = await screen.findByLabelText('audit-log')
-    expect(within(newRow).getByTitle('New — not opened yet')).toBeInTheDocument()
+    await screen.findByLabelText('audit-log')
+    expect(within(screen.getByLabelText('audit-log')).getByTitle('New — not opened yet')).toBeInTheDocument()
 
-    // opening it clears the badge
-    fireEvent.click(newRow)
+    // opening it clears the badge — re-query the row at click time rather than
+    // reusing a captured node, which a re-render between find and click can
+    // detach (making the click a no-op, so markSeen never fires). This is the
+    // CI-only failure: slower runners re-render in that window.
+    fireEvent.click(screen.getByLabelText('audit-log'))
     await waitFor(() =>
       expect(within(screen.getByLabelText('audit-log')).queryByTitle('New — not opened yet')).toBeNull()
     )
