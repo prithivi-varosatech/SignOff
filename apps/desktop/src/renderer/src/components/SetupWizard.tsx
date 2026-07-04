@@ -14,6 +14,11 @@ function basename(dir: string): string {
   return dir.split(/[\\/]/).filter(Boolean).pop() || 'project'
 }
 
+/** Splits a comma/newline separated textarea value into trimmed, non-empty emails. */
+function parseEmails(raw: string): string[] {
+  return raw.split(/[,\n]/).map((s) => s.trim()).filter(Boolean)
+}
+
 /** First-time vault setup, split into Project → Reviewers → Remote steps (Task 13). */
 export function SetupWizard({ dir, onCancel, onCreated }: SetupWizardProps): React.ReactElement {
   const [step, setStep] = useState<0 | 1 | 2>(0)
@@ -23,6 +28,8 @@ export function SetupWizard({ dir, onCancel, onCreated }: SetupWizardProps): Rea
     description: '',
   })
   const [approversText, setApproversText] = useState('')
+  const [splitByType, setSplitByType] = useState(false)
+  const [perTypeText, setPerTypeText] = useState({ spec: '', plan: '', adr: '' })
   const [remoteUrl, setRemoteUrl] = useState('')
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
@@ -43,14 +50,23 @@ export function SetupWizard({ dir, onCancel, onCreated }: SetupWizardProps): Rea
     setStep((s) => (s > 0 ? ((s - 1) as 0 | 1 | 2) : s))
   }
 
+  function handleToggleSplit(checked: boolean): void {
+    if (checked) setPerTypeText({ spec: approversText, plan: approversText, adr: approversText })
+    setSplitByType(checked)
+  }
+
   async function handleCreate(): Promise<void> {
     if (busyRef.current) return
     const trimmedName = project.name.trim()
     if (!trimmedName) return
-    const approvers = approversText
-      .split(/[,\n]/)
-      .map((s) => s.trim())
-      .filter(Boolean)
+    const shared = parseEmails(approversText)
+    const approvers = splitByType
+      ? {
+          spec: parseEmails(perTypeText.spec),
+          plan: parseEmails(perTypeText.plan),
+          adr: parseEmails(perTypeText.adr),
+        }
+      : { spec: shared, plan: shared, adr: shared }
 
     busyRef.current = true
     setBusy(true)
@@ -121,19 +137,55 @@ export function SetupWizard({ dir, onCancel, onCreated }: SetupWizardProps): Rea
           {step === 0 && <ProjectFields value={project} onChange={setProject} />}
 
           {step === 1 && (
-            <div className="flex flex-col gap-1">
-              <label htmlFor="setup-approvers" className="text-[11px] font-semibold text-fg/50">
-                Approvers
+            <div className="flex flex-col gap-3">
+              {!splitByType ? (
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="setup-approvers" className="text-[11px] font-semibold text-fg/50">
+                    Approvers
+                  </label>
+                  <textarea
+                    id="setup-approvers"
+                    aria-label="Approvers"
+                    placeholder="lead@example.com, arch@example.com"
+                    value={approversText}
+                    onChange={(e) => setApproversText(e.target.value)}
+                    rows={3}
+                    className="w-full rounded-lg border border-border bg-surface text-fg/80 px-3 py-2 text-[13px] resize-none focus:outline-none focus:ring-1 focus:ring-iris"
+                  />
+                </div>
+              ) : (
+                (
+                  [
+                    { key: 'spec', label: 'Spec approvers' },
+                    { key: 'plan', label: 'Plan approvers' },
+                    { key: 'adr', label: 'ADR approvers' },
+                  ] as const
+                ).map(({ key, label }) => (
+                  <div key={key} className="flex flex-col gap-1">
+                    <label htmlFor={`setup-approvers-${key}`} className="text-[11px] font-semibold text-fg/50">
+                      {label}
+                    </label>
+                    <textarea
+                      id={`setup-approvers-${key}`}
+                      aria-label={label}
+                      placeholder="lead@example.com, arch@example.com"
+                      value={perTypeText[key]}
+                      onChange={(e) => setPerTypeText({ ...perTypeText, [key]: e.target.value })}
+                      rows={2}
+                      className="w-full rounded-lg border border-border bg-surface text-fg/80 px-3 py-2 text-[13px] resize-none focus:outline-none focus:ring-1 focus:ring-iris"
+                    />
+                  </div>
+                ))
+              )}
+              <label className="flex items-center gap-2 text-[13px] text-fg/80">
+                <input
+                  type="checkbox"
+                  checked={splitByType}
+                  onChange={(e) => handleToggleSplit(e.target.checked)}
+                  aria-label="Use different approvers per document type"
+                />
+                Use different approvers per document type
               </label>
-              <textarea
-                id="setup-approvers"
-                aria-label="Approvers"
-                placeholder="lead@example.com, arch@example.com"
-                value={approversText}
-                onChange={(e) => setApproversText(e.target.value)}
-                rows={3}
-                className="w-full rounded-lg border border-border bg-surface text-fg/80 px-3 py-2 text-[13px] resize-none focus:outline-none focus:ring-1 focus:ring-iris"
-              />
               <p className="text-[11.5px] text-fg/40 leading-snug">
                 Approvers sign off using their git email — leave empty to let anyone approve.
               </p>

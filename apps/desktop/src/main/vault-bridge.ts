@@ -68,7 +68,7 @@ import {
   type CheckApprovalResult,
   type Ticket,
 } from '@signoff/vault-core'
-import type { FeatureEntry, GitCommit, GitStatus, ReviewResult, VaultOpenResult } from '../shared/ipc-types.js'
+import type { FeatureEntry, GitCommit, GitStatus, ReviewResult, VaultOpenResult, PerTypeApprovers } from '../shared/ipc-types.js'
 
 /** True when a remote is configured AND the branch tracks it. */
 async function isOnline(vaultPath: string): Promise<boolean> {
@@ -306,7 +306,7 @@ async function importProjectDocs(
 export async function createVault(
   projectRoot: string,
   name: string,
-  approvers?: string[],
+  approvers?: PerTypeApprovers,
   onProgress?: (done: number, total: number) => void
 ): Promise<VaultOpenResult> {
   const vaultDir = path.join(projectRoot, VAULT_DIR)
@@ -322,11 +322,17 @@ export async function createVault(
   // Write approvers to workflows before registering, so a registered vault always
   // reflects the requested approvers. A failed approver write rejects without
   // registering; the .signoff dir on disk can be opened/retried later.
-  const clean = [...new Set((approvers ?? []).map((a) => a.trim()).filter(Boolean))]
-  if (clean.length) {
+  const cleanList = (xs: string[]): string[] => [...new Set(xs.map((a) => a.trim()).filter(Boolean))]
+  const perType = {
+    spec: cleanList(approvers?.spec ?? []),
+    plan: cleanList(approvers?.plan ?? []),
+    adr: cleanList(approvers?.adr ?? []),
+  }
+  if (perType.spec.length || perType.plan.length || perType.adr.length) {
     const workflows = await readWorkflows(vaultDir)
-    workflows.spec.required_approvers = clean
-    workflows.plan.required_approvers = clean
+    workflows.spec.required_approvers = perType.spec
+    workflows.plan.required_approvers = perType.plan
+    workflows.adr.required_approvers = perType.adr
     await writeVaultWorkflows(vaultDir, workflows)
   }
   // The creator becomes the initial admin (resolved from the new repo's git identity).

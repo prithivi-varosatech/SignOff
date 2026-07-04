@@ -418,13 +418,32 @@ describe('readProjectClaudeMd', () => {
 })
 
 describe('createVault with approvers', () => {
-  it('writes approvers to both spec and plan workflows', async () => {
+  it('writes each per-type list to its own workflow — including ADR', async () => {
     const projectRoot = path.join(tmpDir, 'approver-proj')
     await fs.mkdir(projectRoot, { recursive: true })
-    const result = await createVault(projectRoot, 'p', ['lead@o.c', 'arch@o.c'])
+    const result = await createVault(projectRoot, 'p', {
+      spec: ['arch@o.c'],
+      plan: ['lead@o.c'],
+      adr: ['adr@o.c'],
+    })
     const workflows = await readVaultWorkflows(result.path)
-    expect(workflows.spec.required_approvers).toEqual(['lead@o.c', 'arch@o.c'])
-    expect(workflows.plan.required_approvers).toEqual(['lead@o.c', 'arch@o.c'])
+    expect(workflows.spec.required_approvers).toEqual(['arch@o.c'])
+    expect(workflows.plan.required_approvers).toEqual(['lead@o.c'])
+    expect(workflows.adr.required_approvers).toEqual(['adr@o.c'])
+  })
+
+  it('trims and dedupes each list independently', async () => {
+    const projectRoot = path.join(tmpDir, 'approver-proj2')
+    await fs.mkdir(projectRoot, { recursive: true })
+    const result = await createVault(projectRoot, 'p', {
+      spec: [' a@o.c ', 'a@o.c', ''],
+      plan: ['b@o.c'],
+      adr: [],
+    })
+    const workflows = await readVaultWorkflows(result.path)
+    expect(workflows.spec.required_approvers).toEqual(['a@o.c'])
+    expect(workflows.plan.required_approvers).toEqual(['b@o.c'])
+    expect(workflows.adr.required_approvers).toEqual([])
   })
 })
 
@@ -435,7 +454,7 @@ describe('createVault onProgress', () => {
     await fs.writeFile(path.join(projectRoot, 'docs', 'spec-one.md'), '# spec')
     await fs.writeFile(path.join(projectRoot, 'docs', 'spec-two.md'), '# spec2')
     const calls: Array<{ done: number; total: number }> = []
-    await createVault(projectRoot, 'progress-proj', [], (done, total) => calls.push({ done, total }))
+    await createVault(projectRoot, 'progress-proj', undefined, (done, total) => calls.push({ done, total }))
     expect(calls.length).toBeGreaterThan(0)
     const last = calls[calls.length - 1]
     expect(last.done).toBe(last.total)

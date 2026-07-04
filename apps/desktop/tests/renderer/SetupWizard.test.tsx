@@ -19,7 +19,7 @@ describe('SetupWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: /next/i }))       // → Reviewers
     fireEvent.click(screen.getByRole('button', { name: /next/i }))       // → Remote
     fireEvent.click(screen.getByRole('button', { name: /create/i }))     // finish
-    await waitFor(() => expect(window.signoff.vault.create).toHaveBeenCalledWith('/path/proj', 'proj', expect.any(Array)))
+    await waitFor(() => expect(window.signoff.vault.create).toHaveBeenCalledWith('/path/proj', 'proj', expect.any(Object)))
     await waitFor(() => expect(window.signoff.vault.updateConfig).toHaveBeenCalledWith('/v/.signoff', expect.objectContaining({ alias: 'Proj App' })))
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('/v/.signoff', 'proj'))
   })
@@ -36,7 +36,7 @@ describe('SetupWizard', () => {
     const onCancel = vi.fn()
     render(<SetupWizard dir="/path/proj" onCancel={onCancel} onCreated={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Reviewers
-    expect(screen.getByLabelText(/approvers/i)).toBeInTheDocument()
+    expect(screen.getByLabelText('Approvers')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /back/i })) // → Project
     expect(screen.getByLabelText('Name')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /cancel/i }))
@@ -46,13 +46,17 @@ describe('SetupWizard', () => {
   it('parses approvers from comma/newline separated textarea', async () => {
     render(<SetupWizard dir="/path/proj" onCancel={() => {}} onCreated={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Reviewers
-    fireEvent.change(screen.getByLabelText(/approvers/i), {
+    fireEvent.change(screen.getByLabelText('Approvers'), {
       target: { value: 'a@x.com, b@x.com\nc@x.com' },
     })
     fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Remote
     fireEvent.click(screen.getByRole('button', { name: /create/i }))
     await waitFor(() =>
-      expect(window.signoff.vault.create).toHaveBeenCalledWith('/path/proj', 'proj', ['a@x.com', 'b@x.com', 'c@x.com'])
+      expect(window.signoff.vault.create).toHaveBeenCalledWith('/path/proj', 'proj', {
+        spec: ['a@x.com', 'b@x.com', 'c@x.com'],
+        plan: ['a@x.com', 'b@x.com', 'c@x.com'],
+        adr: ['a@x.com', 'b@x.com', 'c@x.com'],
+      })
     )
   })
 
@@ -98,5 +102,47 @@ describe('SetupWizard', () => {
   it('shows a step indicator', () => {
     render(<SetupWizard dir="/path/proj" onCancel={() => {}} onCreated={() => {}} />)
     expect(screen.getByText(/step 1\/3/i)).toBeInTheDocument()
+  })
+})
+
+describe('per-type approvers', () => {
+  it('toggling split seeds per-type fields from the shared value', async () => {
+    render(<SetupWizard dir="/path/proj" onCancel={() => {}} onCreated={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Reviewers
+    fireEvent.change(screen.getByLabelText('Approvers'), { target: { value: 'a@x.com' } })
+    fireEvent.click(screen.getByLabelText(/different approvers per document type/i))
+    expect(screen.getByLabelText('Spec approvers')).toHaveValue('a@x.com')
+    expect(screen.getByLabelText('Plan approvers')).toHaveValue('a@x.com')
+    expect(screen.getByLabelText('ADR approvers')).toHaveValue('a@x.com')
+    // shared field is replaced while split
+    expect(screen.queryByLabelText('Approvers')).not.toBeInTheDocument()
+  })
+
+  it('creates with distinct per-type lists when split', async () => {
+    render(<SetupWizard dir="/path/proj" onCancel={() => {}} onCreated={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Reviewers
+    fireEvent.click(screen.getByLabelText(/different approvers per document type/i))
+    fireEvent.change(screen.getByLabelText('Spec approvers'), { target: { value: 'arch@x.com' } })
+    fireEvent.change(screen.getByLabelText('Plan approvers'), { target: { value: 'lead@x.com' } })
+    fireEvent.change(screen.getByLabelText('ADR approvers'), { target: { value: 'adr@x.com' } })
+    fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Remote
+    fireEvent.click(screen.getByRole('button', { name: /create/i }))
+    await waitFor(() =>
+      expect(window.signoff.vault.create).toHaveBeenCalledWith('/path/proj', 'proj', {
+        spec: ['arch@x.com'],
+        plan: ['lead@x.com'],
+        adr: ['adr@x.com'],
+      })
+    )
+  })
+
+  it('unchecking split returns to the shared field with its last value', async () => {
+    render(<SetupWizard dir="/path/proj" onCancel={() => {}} onCreated={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Reviewers
+    fireEvent.change(screen.getByLabelText('Approvers'), { target: { value: 'a@x.com' } })
+    const toggle = screen.getByLabelText(/different approvers per document type/i)
+    fireEvent.click(toggle) // split on
+    fireEvent.click(toggle) // split off
+    expect(screen.getByLabelText('Approvers')).toHaveValue('a@x.com')
   })
 })

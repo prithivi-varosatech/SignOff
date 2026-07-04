@@ -95,6 +95,14 @@ export interface FeatureEntry {
   paths: { spec?: string; plan?: string; adr?: string }
 }
 
+/** Reviewer emails to require per document type, written to their own
+ *  workflow entries on vault creation (spec, plan, and adr each independent). */
+export interface PerTypeApprovers {
+  spec: string[]
+  plan: string[]
+  adr: string[]
+}
+
 /** Result of creating/opening a vault: the vault's display name and the
  *  resolved vault directory (the project's .signoff/). */
 export interface VaultOpenResult {
@@ -152,7 +160,7 @@ export interface SignoffAPI {
   vault: {
     list(): Promise<VaultInfo[]>
     remove(vaultPath: string): Promise<void>
-    create(projectRoot: string, name: string, approvers?: string[]): Promise<VaultOpenResult>
+    create(projectRoot: string, name: string, approvers?: PerTypeApprovers): Promise<VaultOpenResult>
     onSetupProgress(cb: (p: { done: number; total: number }) => void): () => void
     openExisting(path: string): Promise<VaultOpenResult>
     selectDirectory(): Promise<string | null>

@@ -80,7 +80,7 @@ describe('VaultSwitcher', () => {
     fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Remote
     fireEvent.click(screen.getByRole('button', { name: /^create$/i }))
     await waitFor(() =>
-      expect(window.signoff.vault.create).toHaveBeenCalledWith('/new/path', 'path', ['lead@o.c'])
+      expect(window.signoff.vault.create).toHaveBeenCalledWith('/new/path', 'path', { spec: ['lead@o.c'], plan: ['lead@o.c'], adr: ['lead@o.c'] })
     )
     await waitFor(() => expect(onSelected).toHaveBeenCalledWith('/new/path/.signoff', 'path'))
   })
