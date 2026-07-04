@@ -5,9 +5,11 @@ import { SetupWizard } from './SetupWizard'
 
 interface Props {
   onVaultSelected: (vaultPath: string, vaultName: string) => void
+  /** Increment to auto-start the "Set up in a project" flow (File > New Vault…). */
+  createRequest?: number
 }
 
-export function VaultSwitcher({ onVaultSelected }: Props): React.ReactElement {
+export function VaultSwitcher({ onVaultSelected, createRequest = 0 }: Props): React.ReactElement {
   const [vaults, setVaults] = useState<VaultInfo[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -27,6 +29,14 @@ export function VaultSwitcher({ onVaultSelected }: Props): React.ReactElement {
         setError(`Couldn't load your projects: ${e instanceof Error ? e.message : String(e)}`)
       })
   }, [])
+
+  // File > New Vault… lands here (possibly right after the vault was closed):
+  // each increment starts the setup flow exactly once.
+  useEffect(() => {
+    if (createRequest > 0) void handleSetupClick()
+    // handleSetupClick is stable in behavior; re-running only on the counter is intended.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createRequest])
 
   async function handleOpenVault(): Promise<void> {
     setError(null)

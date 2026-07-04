@@ -10,6 +10,7 @@ import { SettingsModal } from './components/SettingsModal'
 import { useVault } from './hooks/useVault'
 import { useAutoSync } from './hooks/useAutoSync'
 import { useSeenFeatures } from './hooks/useSeenFeatures'
+import { useMenuActions } from './hooks/useMenuActions'
 import type { ApprovalRecord, ApprovalStatus, Category, DocumentType, FeatureEntry, ReviewResult, WorkflowConfig } from '@shared/ipc-types'
 
 const DOC_TYPES: DocumentType[] = ['spec', 'plan', 'adr']
@@ -250,6 +251,73 @@ export function App(): React.ReactElement {
     localStorage.setItem('signoff.autoSyncMs', String(ms))
   }, [])
 
+  // --- Native menu commands ---------------------------------------------
+  const [newVaultRequest, setNewVaultRequest] = useState(0)
+  const vaultIsOpen = state !== null
+
+  // VaultSwitcher unmounts when a vault opens and remounts (fresh mount-effect)
+  // when it closes, so a `newVaultRequest` counter left non-zero from an earlier
+  // File > New Vault… would spuriously reopen the picker on every later plain
+  // Close Vault. Reset it once a vault is open, so it's back at 0 by the time
+  // the switcher remounts. Symmetrically, clear a stale Settings-modal flag
+  // when the vault closes so it doesn't reappear when the next vault opens.
+  useEffect(() => {
+    if (vaultIsOpen) {
+      setNewVaultRequest(0)
+    } else {
+      setSettingsOpen(false)
+    }
+  }, [vaultIsOpen])
+
+  const pushNow = useCallback(async () => {
+    if (!vaultPath) return
+    const r = await window.signoff.vault.push(vaultPath)
+    if (r.ok) {
+      setLastSyncedAt(Date.now())
+      bump()
+      setToast({ text: 'Pushed to GitHub', ok: true })
+    } else {
+      setToast({ text: r.error ?? 'Push failed', ok: false })
+    }
+  }, [vaultPath, bump])
+
+  const connectClaudeNow = useCallback(async () => {
+    if (!vaultPath) return
+    try {
+      const r = await window.signoff.vault.connectClaude(vaultPath)
+      setToast({ text: `Claude Code connected — ${r.settingsPath}`, ok: true })
+    } catch (e) {
+      setToast({ text: `Couldn't connect Claude Code: ${e instanceof Error ? e.message : String(e)}`, ok: false })
+    }
+  }, [vaultPath])
+
+  const openVaultViaDialog = useCallback(async () => {
+    try {
+      const dir = await window.signoff.vault.selectDirectory()
+      if (!dir) return
+      const vault = await window.signoff.vault.openExisting(dir)
+      openVault(vault.path, vault.name)
+    } catch (e) {
+      setToast({ text: `Couldn't open that folder: ${e instanceof Error ? e.message : String(e)}`, ok: false })
+    }
+  }, [openVault])
+
+  useMenuActions(
+    {
+      'new-vault': () => {
+        closeVault()
+        setNewVaultRequest((n) => n + 1)
+      },
+      'open-vault': () => void openVaultViaDialog(),
+      'close-vault': closeVault,
+      sync: () => void syncNow(),
+      push: () => void pushNow(),
+      'connect-claude': () => void connectClaudeNow(),
+      settings: () => setSettingsOpen(true),
+    },
+    state !== null
+  )
+
   useEffect(() => {
     if (!toast) return
     const id = setTimeout(() => setToast(null), 3500)
@@ -275,7 +343,7 @@ export function App(): React.ReactElement {
   )
 
   if (!state) {
-    return <VaultSwitcher onVaultSelected={openVault} />
+    return <VaultSwitcher onVaultSelected={openVault} createRequest={newVaultRequest} />
   }
 
   const active = state.active

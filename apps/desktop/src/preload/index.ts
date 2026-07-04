@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { SignoffAPI } from '../shared/ipc-types.js'
+import type { SignoffAPI, MenuCommand, MenuState } from '../shared/ipc-types.js'
 
 const api: SignoffAPI = {
   vault: {
@@ -84,6 +84,14 @@ const api: SignoffAPI = {
     status: (vaultPath) => ipcRenderer.invoke('install:status', { vaultPath }),
     apply: (vaultPath, components) => ipcRenderer.invoke('install:apply', { vaultPath, components }),
     remove: (vaultPath, components) => ipcRenderer.invoke('install:remove', { vaultPath, components }),
+  },
+  menu: {
+    onAction: (cb) => {
+      const listener = (_event: Electron.IpcRendererEvent, command: MenuCommand) => cb(command)
+      ipcRenderer.on('menu:action', listener)
+      return () => ipcRenderer.removeListener('menu:action', listener)
+    },
+    setState: (state: MenuState) => ipcRenderer.send('menu:set-state', state),
   },
   openExternal: (url) => ipcRenderer.invoke('app:open-external', { url }),
 }

@@ -138,6 +138,21 @@ export interface ReviewResult {
   conflict?: boolean
 }
 
+/** Commands sent from native menu items to the renderer over 'menu:action'. */
+export type MenuCommand =
+  | 'new-vault'
+  | 'open-vault'
+  | 'close-vault'
+  | 'sync'
+  | 'push'
+  | 'connect-claude'
+  | 'settings'
+
+/** Renderer → main enablement state for vault-dependent menu items. */
+export interface MenuState {
+  vaultOpen: boolean
+}
+
 export type IpcChannels =
   | 'vault:list' | 'vault:remove' | 'vault:create' | 'vault:open-existing' | 'vault:select-directory' | 'vault:sync' | 'vault:get-remote'
   | 'vault:log' | 'vault:status' | 'vault:push' | 'vault:publish-branch' | 'vault:author'
@@ -155,6 +170,7 @@ export type IpcChannels =
   | 'app:open-external'
   | 'vault:setup-progress'
   | 'install:status' | 'install:apply' | 'install:remove'
+  | 'menu:action' | 'menu:set-state'
 
 export interface SignoffAPI {
   vault: {
@@ -220,6 +236,12 @@ export interface SignoffAPI {
     status(vaultPath: string): Promise<InstallStatus>
     apply(vaultPath: string, components: InstallComponents): Promise<InstallStatus>
     remove(vaultPath: string, components: InstallComponents): Promise<InstallStatus>
+  }
+  menu: {
+    /** Subscribe to native menu commands. Returns an unsubscribe function. */
+    onAction(cb: (command: MenuCommand) => void): () => void
+    /** Report whether a vault is open so main can enable/disable vault items. */
+    setState(state: MenuState): void
   }
   /** Open an http(s) URL in the OS browser. Non-http(s) URLs are refused. */
   openExternal(url: string): Promise<{ ok: boolean; error?: string }>

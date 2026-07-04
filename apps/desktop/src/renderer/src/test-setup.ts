@@ -84,6 +84,10 @@ const mockSignoff: SignoffAPI = {
     apply: vi.fn(),
     remove: vi.fn(),
   },
+  menu: {
+    onAction: vi.fn().mockReturnValue(() => {}),
+    setState: vi.fn(),
+  },
   openExternal: vi.fn(),
 }
 

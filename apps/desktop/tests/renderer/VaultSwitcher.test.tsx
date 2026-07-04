@@ -170,3 +170,29 @@ describe('VaultSwitcher', () => {
     await waitFor(() => expect(onSelected).toHaveBeenCalledWith('/dest', 'shared'))
   })
 })
+
+describe('VaultSwitcher: createRequest', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(window.signoff.vault.list).mockResolvedValue([])
+    vi.mocked(window.signoff.vault.selectDirectory).mockResolvedValue(null)
+  })
+
+  it('does not auto-start the create flow with no request', async () => {
+    render(<VaultSwitcher onVaultSelected={vi.fn()} createRequest={0} />)
+    await screen.findByText('Set up in a project')
+    expect(window.signoff.vault.selectDirectory).not.toHaveBeenCalled()
+  })
+
+  it('starts the create flow when createRequest increments', async () => {
+    const { rerender } = render(<VaultSwitcher onVaultSelected={vi.fn()} createRequest={0} />)
+    await screen.findByText('Set up in a project')
+    rerender(<VaultSwitcher onVaultSelected={vi.fn()} createRequest={1} />)
+    await waitFor(() => expect(window.signoff.vault.selectDirectory).toHaveBeenCalledTimes(1))
+  })
+
+  it('mounting with a pending request starts the create flow immediately', async () => {
+    render(<VaultSwitcher onVaultSelected={vi.fn()} createRequest={2} />)
+    await waitFor(() => expect(window.signoff.vault.selectDirectory).toHaveBeenCalledTimes(1))
+  })
+})

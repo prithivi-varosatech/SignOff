@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, shell, session } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, shell, session, Menu } from 'electron'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'node:url'
 
@@ -58,6 +58,7 @@ import {
   rendererWebPreferences,
 } from './security.js'
 import { connectClaudeCode } from './connect-claude.js'
+import { buildMenuTemplate, VAULT_DEPENDENT_IDS } from './menu.js'
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -99,6 +100,38 @@ function applyContentSecurityPolicy(): void {
         'Content-Security-Policy': [csp],
       },
     })
+  })
+}
+
+/**
+ * Install the native application menu. The template is static; the renderer
+ * reports vault-open state over 'menu:set-state' and we flip `enabled` on the
+ * vault-dependent items by id instead of rebuilding the menu.
+ */
+function installApplicationMenu(): void {
+  const dev = !!process.env['ELECTRON_RENDERER_URL']
+  const template = buildMenuTemplate({
+    platform: process.platform,
+    dev,
+    vaultOpen: false,
+    onAction: (command) => {
+      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      if (win && !win.webContents.isDestroyed()) win.webContents.send('menu:action', command)
+    },
+    onOpenExternal: (url) => {
+      if (isAllowedExternalUrl(url)) void shell.openExternal(url)
+    },
+  })
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+
+  ipcMain.on('menu:set-state', (_e, state) => {
+    const vaultOpen = !!(state as { vaultOpen?: unknown } | undefined)?.vaultOpen
+    const menu = Menu.getApplicationMenu()
+    if (!menu) return
+    for (const id of VAULT_DEPENDENT_IDS) {
+      const item = menu.getMenuItemById(id)
+      if (item) item.enabled = vaultOpen
+    }
   })
 }
 
@@ -170,6 +203,10 @@ function registerIpcHandlers(): void {
 app.whenReady().then(() => {
   applyContentSecurityPolicy()
   registerIpcHandlers()
+  installApplicationMenu()
   createWindow()
 })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) createWindow()
+})
