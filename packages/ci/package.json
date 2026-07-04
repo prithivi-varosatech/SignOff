@@ -1,12 +1,18 @@
 {
   "name": "@signoff/ci",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "SignOff CI check — fails a PR unless its feature's plan is approved in the vault",
   "type": "module",
   "main": "dist/cli.js",
-  "bin": { "signoff-ci": "dist/cli.js" },
-  "files": ["dist"],
-  "publishConfig": { "access": "public" },
+  "bin": {
+    "signoff-ci": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/cli.ts",
@@ -15,12 +21,16 @@
     "test": "vitest run",
     "test:watch": "vitest"
   },
-  "dependencies": { "@signoff/vault-core": "^0.2.1" },
+  "dependencies": {
+    "@signoff/vault-core": "^0.3.0"
+  },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
     "vitest": "^3.2.4"
   },
-  "engines": { "node": ">=20.0.0" }
+  "engines": {
+    "node": ">=20.0.0"
+  }
 }
