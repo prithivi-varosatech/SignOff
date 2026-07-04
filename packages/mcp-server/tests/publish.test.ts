@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import { VaultManager, readManifest } from "@signoff/vault-core";
+import { VaultManager, readManifest, readApproval } from "@signoff/vault-core";
 import { handlePublish } from "../src/tools/publish.js";
 
 let tmpDir: string;
@@ -121,6 +121,35 @@ describe("handlePublish", () => {
     expect(pointer.feature).toBe("user-auth");
     expect(pointer.vaultPath).toBe(vaultPath);
     expect(pointer.publishedAt).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
+  });
+
+  it("resolves/validates/hashes against the vault project root (not process.cwd), computing content_hash", async () => {
+    // No explicit projectRoot arg: exercises the default. The vault's project
+    // root (<tmp>/project) differs from process.cwd() (the repo root), so if the
+    // handler used cwd the doc would hash against the wrong dir → undefined hash.
+    await handlePublish(vaultPath, {
+      feature_name: "user-auth",
+      document_type: "spec",
+      document_path: "docs/2026-06-27-user-auth-design.md",
+    });
+
+    const rec = await readApproval(vaultPath, "user-auth", "spec");
+    const submitted = rec?.history.find((e) => e.action === "submitted");
+    expect(submitted?.content_hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("writes active-feature.json under the vault project root when projectRoot is not passed", async () => {
+    await handlePublish(vaultPath, {
+      feature_name: "user-auth",
+      document_type: "spec",
+      document_path: "docs/2026-06-27-user-auth-design.md",
+    });
+
+    const pointer = JSON.parse(
+      await fs.readFile(path.join(projectRoot, ".signoff", "active-feature.json"), "utf-8")
+    );
+    expect(pointer.feature).toBe("user-auth");
+    expect(pointer.vaultPath).toBe(vaultPath);
   });
 
   it("forwards category and tags to the vault", async () => {

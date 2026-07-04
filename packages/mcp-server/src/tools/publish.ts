@@ -2,6 +2,7 @@ import {
   VaultManager,
   writeActiveFeature,
   validateFeatureName,
+  projectRootOf,
   type DocumentType,
   type PublishResult,
   type Tier,
@@ -12,7 +13,11 @@ import { validateDocumentPath } from "./validate-input.js";
 export async function handlePublish(
   vaultPath: string,
   args: unknown,
-  projectRoot: string = process.cwd()
+  // Default to the vault's own project root so path validation, content
+  // hashing, and the active-feature pointer all share one base. Using
+  // process.cwd() diverges from where recordSubmission reads/hashes the doc
+  // (projectRootOf(vaultPath)) when the server runs with --vault outside cwd.
+  projectRoot: string = projectRootOf(vaultPath)
 ): Promise<PublishResult> {
   if (typeof args !== "object" || args === null) {
     throw new Error("args must be a plain object");

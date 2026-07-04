@@ -78,7 +78,18 @@ export function removeFeatureDoc(m: Manifest, feature: string, type: DocumentTyp
   const next: FeatureDocs = { ...current };
   delete next[type];
   const features = { ...m.features };
-  if (next.spec || next.plan) features[feature] = next;
+  // Retain the feature entry if ANY doc or metadata still remains. Only a
+  // fully-empty FeatureDocs (no spec/plan/adr and no category/tags/tier/ticket)
+  // is pruned — otherwise removing one doc would silently drop ADRs or metadata.
+  const hasRemaining =
+    next.spec ||
+    next.plan ||
+    next.adr ||
+    next.category ||
+    (next.tags && next.tags.length > 0) ||
+    next.tier ||
+    next.ticket;
+  if (hasRemaining) features[feature] = next;
   else delete features[feature];
   return { ...m, features };
 }

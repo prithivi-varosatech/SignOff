@@ -36,6 +36,25 @@ describe("handleSubmit", () => {
     expect(rec?.status).toBe("pending");
   });
 
+  it("hashes the doc against the vault project root (not process.cwd), computing content_hash", async () => {
+    // No explicit projectRoot arg: exercises the default. The vault's project
+    // root differs from process.cwd(); using cwd would hash the wrong dir and
+    // leave content_hash undefined.
+    const projectRoot = path.dirname(vaultPath);
+    await fs.mkdir(path.join(projectRoot, "docs"), { recursive: true });
+    await fs.writeFile(path.join(projectRoot, "docs", "auth.md"), "# Auth\n");
+
+    await handleSubmit(vaultPath, {
+      feature_name: "user-auth",
+      document_type: "spec",
+      document_path: "docs/auth.md",
+    });
+
+    const rec = await readApproval(vaultPath, "user-auth", "spec");
+    const submitted = rec?.history.find((e) => e.action === "submitted");
+    expect(submitted?.content_hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
   it("throws if feature_name is missing", async () => {
     await expect(
       handleSubmit(vaultPath, { document_type: "spec", document_path: "docs/auth.md" })

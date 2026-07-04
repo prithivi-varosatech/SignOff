@@ -94,20 +94,30 @@ describe("appendHistory", () => {
     const entry = { action: "approved" as const, by: "arch@org.com", at: "2026-06-27T12:00:00Z", message: "LGTM" };
     const updated = appendHistory(baseRecord, entry);
     expect(updated.history).toHaveLength(2);
+    expect(updated.history[1]).toEqual(entry);
     expect(baseRecord.history).toHaveLength(1); // original unchanged
-    expect(updated.status).toBe("approved");
   });
 
-  it("sets status to rejected on requested_changes action", () => {
+  it("does NOT flip status to approved from a lone approved entry (status is policy-derived)", () => {
+    // A single "approved" history entry does not prove the workflow policy is
+    // satisfied. appendHistory must not stamp an authoritative status; it must
+    // preserve whatever status the record already had.
+    const entry = { action: "approved" as const, by: "arch@org.com", at: "2026-06-27T12:00:00Z", message: "LGTM" };
+    const updated = appendHistory(baseRecord, entry);
+    expect(updated.status).toBe("pending"); // unchanged from baseRecord
+    expect(updated.status).not.toBe("approved");
+  });
+
+  it("preserves the record's existing status on requested_changes action", () => {
     const entry = { action: "requested_changes" as const, by: "arch@org.com", at: "2026-06-27T12:00:00Z", message: "Needs work" };
     const updated = appendHistory(baseRecord, entry);
-    expect(updated.status).toBe("rejected");
+    expect(updated.status).toBe(baseRecord.status);
   });
 
-  it("sets status to pending on resubmitted action", () => {
+  it("preserves the record's existing status on resubmitted action", () => {
     const entry = { action: "resubmitted" as const, by: "dev@org.com", at: "2026-06-27T13:00:00Z", message: null };
     const updated = appendHistory(baseRecord, entry);
-    expect(updated.status).toBe("pending");
+    expect(updated.status).toBe(baseRecord.status);
   });
 });
 

@@ -359,6 +359,42 @@ describe('reviewAction', () => {
   })
 })
 
+describe('reviewAction fails closed when workflows.json is unreadable (issue #46)', () => {
+  it('throws (refuses the action) when workflows.json is corrupt/unparseable', async () => {
+    await seedDoc('user-auth', 'spec', '# v1\n')
+    await reviewAction(vaultPath, 'user-auth', 'spec', 'start_review')
+    // Corrupt the workflow config so readWorkflows() throws on parse.
+    await fs.writeFile(path.join(vaultPath, 'workflows.json'), '{ this is not: valid json')
+    // With an unknown required set we must NOT allow the action to proceed and
+    // silently mark the doc approved — the action must be refused.
+    await expect(reviewAction(vaultPath, 'user-auth', 'spec', 'approve')).rejects.toThrow()
+  })
+
+  it('does not mark a doc approved on a single vote when workflows.json is corrupt', async () => {
+    await seedDoc('user-auth', 'spec', '# v1\n')
+    await reviewAction(vaultPath, 'user-auth', 'spec', 'start_review')
+    await fs.writeFile(path.join(vaultPath, 'workflows.json'), '{ corrupt')
+    await expect(reviewAction(vaultPath, 'user-auth', 'spec', 'approve')).rejects.toThrow()
+    // The corrupt config must never yield an "approved" status via the fail-open path.
+    const rec = await getDocumentApproval(vaultPath, 'user-auth', 'spec')
+    expect(rec!.reviewers['dev@org.com'].status).not.toBe('approved')
+  })
+
+  it('regression: a successfully-parsed empty required_approvers still allows a single self-approval', async () => {
+    // Intentionally-empty required_approvers (valid config) is the "any reviewer wins" path.
+    await writeVaultWorkflows(vaultPath, {
+      spec: { required_approvers: [], min_approvals: 1 },
+      plan: { required_approvers: [], min_approvals: 1 },
+    })
+    await seedDoc('user-auth', 'spec', '# v1\n')
+    await reviewAction(vaultPath, 'user-auth', 'spec', 'start_review')
+    await reviewAction(vaultPath, 'user-auth', 'spec', 'approve')
+    const rec = await getDocumentApproval(vaultPath, 'user-auth', 'spec')
+    expect(rec!.reviewers['dev@org.com'].status).toBe('approved')
+    expect(rec!.status).toBe('approved')
+  })
+})
+
 describe('comments', () => {
   it('add thread, reply, resolve round-trip', async () => {
     await seedDoc('user-auth', 'spec')

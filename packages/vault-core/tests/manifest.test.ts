@@ -56,6 +56,33 @@ describe("manifest", () => {
     expect(manifestFeatureNames(m)).toEqual([]);
   });
 
+  it("keeps the feature when an adr remains after removing the spec", () => {
+    let m: Manifest = {
+      version: 2,
+      categories: [],
+      features: { f: { spec: "docs/a.md", adr: "docs/adr.md" } },
+    };
+    m = removeFeatureDoc(m, "f", "spec");
+    expect(manifestFeatureNames(m)).toEqual(["f"]);
+    expect(getFeatureDoc(m, "f", "adr")).toBe("docs/adr.md");
+    expect(getFeatureDoc(m, "f", "spec")).toBeNull();
+  });
+
+  it("does not wipe a feature that carries only an adr + metadata when removing an absent type", () => {
+    let m: Manifest = {
+      version: 2,
+      categories: [],
+      features: { f: { adr: "docs/adr.md", category: "backend", tags: ["security"], tier: "heavy" } },
+    };
+    // Removing an absent doc type must not delete the whole feature entry.
+    m = removeFeatureDoc(m, "f", "spec");
+    expect(manifestFeatureNames(m)).toEqual(["f"]);
+    expect(getFeatureDoc(m, "f", "adr")).toBe("docs/adr.md");
+    expect(m.features["f"].category).toBe("backend");
+    expect(m.features["f"].tags).toEqual(["security"]);
+    expect(m.features["f"].tier).toBe("heavy");
+  });
+
   it("lists feature names sorted", () => {
     const m: Manifest = { version: 2, categories: [], features: { beta: {}, alpha: {} } };
     expect(manifestFeatureNames(m)).toEqual(["alpha", "beta"]);

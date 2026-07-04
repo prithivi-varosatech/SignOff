@@ -251,6 +251,10 @@ export function DocumentPane({
   }, [fullWidth])
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const readRef = useRef<HTMLDivElement>(null)
+  // Track the "Copied!" reset timer so we can clear it on unmount and never
+  // call setCopied after the component is gone.
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current) }, [])
 
   // Load commented quotes to highlight in the document (unresolved threads only).
   useEffect(() => {
@@ -365,9 +369,16 @@ export function DocumentPane({
   }
 
   async function copy(): Promise<void> {
-    await navigator.clipboard.writeText(editing ? draft : content ?? '')
+    try {
+      await navigator.clipboard.writeText(editing ? draft : content ?? '')
+    } catch {
+      // Clipboard can reject when the window is unfocused or permission is
+      // denied. Swallow it — copying is a convenience, not a critical path.
+      return
+    }
     setCopied(true)
-    setTimeout(() => setCopied(false), 1200)
+    if (copyTimer.current) clearTimeout(copyTimer.current)
+    copyTimer.current = setTimeout(() => setCopied(false), 1200)
   }
 
   // wrap the current selection with markers (bold/italic/code/link)

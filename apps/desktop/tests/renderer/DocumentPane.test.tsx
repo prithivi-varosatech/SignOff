@@ -69,6 +69,26 @@ describe('DocumentPane', () => {
     expect(screen.getByRole('heading', { name: /new feature spec/i })).toBeInTheDocument()
   })
 
+  it('does not throw an unhandled rejection when clipboard write is rejected (#51)', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('NotAllowedError'))
+    Object.assign(navigator, { clipboard: { writeText } })
+    const onUnhandled = vi.fn()
+    process.on('unhandledRejection', onUnhandled)
+    try {
+      render(<DocumentPane vaultPath="/vault" feature="user-auth" type="spec" />)
+      await waitFor(() => screen.getByRole('heading', { name: /user auth spec/i }))
+      fireEvent.click(screen.getByRole('button', { name: /copy markdown/i }))
+      // let the rejected promise settle
+      await waitFor(() => expect(writeText).toHaveBeenCalled())
+      await new Promise((r) => setTimeout(r, 0))
+      // component stays functional: still shows the heading, no unhandled rejection
+      expect(screen.getByRole('heading', { name: /user auth spec/i })).toBeInTheDocument()
+      expect(onUnhandled).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+    }
+  })
+
   it('surfaces a save error and keeps the editor open when write fails', async () => {
     vi.mocked(window.signoff.document.write).mockRejectedValue(new Error('disk full'))
     render(<DocumentPane vaultPath="/vault" feature="user-auth" type="spec" />)

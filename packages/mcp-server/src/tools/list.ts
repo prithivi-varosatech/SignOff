@@ -1,4 +1,9 @@
-import { readApproval, listFeatureNames, type DocumentType } from "@signoff/vault-core";
+import {
+  readApproval,
+  getApprovalStatus,
+  listFeatureNames,
+  type DocumentType,
+} from "@signoff/vault-core";
 
 export interface PendingItem {
   feature: string;
@@ -7,7 +12,7 @@ export interface PendingItem {
   submitted_by: string;
 }
 
-const DOC_TYPES: DocumentType[] = ["spec", "plan"];
+const DOC_TYPES: DocumentType[] = ["spec", "plan", "adr"];
 
 export async function handleList(vaultPath: string): Promise<PendingItem[]> {
   const features = await listFeatureNames(vaultPath);
@@ -16,7 +21,13 @@ export async function handleList(vaultPath: string): Promise<PendingItem[]> {
   for (const feature of features) {
     for (const type of DOC_TYPES) {
       const record = await readApproval(vaultPath, feature, type);
-      if (!record || record.status !== "pending") continue;
+      if (!record) continue;
+
+      // Status is derived from policy (reviewers + workflow), NOT read from the
+      // persisted record.status, which can desync from the authoritative
+      // derivation. getApprovalStatus is the single source of truth.
+      const { status } = await getApprovalStatus(vaultPath, feature, type);
+      if (status !== "pending") continue;
 
       const submittedEntry = record.history.find(
         (e) => e.action === "submitted" || e.action === "resubmitted"

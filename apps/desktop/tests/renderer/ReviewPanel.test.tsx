@@ -193,6 +193,47 @@ describe('inline note composer for approve/request_changes', () => {
     expect((screen.getByPlaceholderText(/note/i) as HTMLTextAreaElement).value).toBe('keep me')
   })
 
+  it('preserves a half-typed note across a record reload that does not change the reviewer status (#52)', async () => {
+    const { rerender } = render(
+      <ReviewPanel vaultPath="/v" feature="f" type="spec" derivedStatus="in_review"
+        record={record({ 'me@o.c': { status: 'in_review', at: 't' } })} workflow={workflow} onActionComplete={() => {}} />
+    )
+    await waitFor(() => screen.getByRole('button', { name: /^approve$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^approve$/i }))
+    await waitFor(() => screen.getByPlaceholderText(/note/i))
+    fireEvent.change(screen.getByPlaceholderText(/note/i), { target: { value: 'work in progress' } })
+    // A background auto-sync reloads the record object; the reviewer is still in_review.
+    rerender(
+      <ReviewPanel vaultPath="/v" feature="f" type="spec" derivedStatus="in_review"
+        record={record({ 'me@o.c': { status: 'in_review', at: 't2' } })} workflow={workflow} onActionComplete={() => {}} />
+    )
+    expect((screen.getByPlaceholderText(/note/i) as HTMLTextAreaElement).value).toBe('work in progress')
+  })
+
+  it('does not wipe a typed note when the reset effect re-runs while status stays in_review (#52)', async () => {
+    // Reproduces the ''→resolved authorEmail edge: the composer is open with a
+    // typed note, then meStatus recomputes to the SAME 'in_review' value (as it
+    // does when authorEmail resolves or the record reloads). The reset effect
+    // fires but must NOT clear the note because status never left 'in_review'.
+    const rec = record({ 'me@o.c': { status: 'in_review', at: 't' } })
+    const { rerender } = render(
+      <ReviewPanel vaultPath="/v" feature="f" type="spec" derivedStatus="in_review"
+        record={rec} workflow={workflow} onActionComplete={() => {}} />
+    )
+    await waitFor(() => screen.getByRole('button', { name: /^approve$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^approve$/i }))
+    await waitFor(() => screen.getByPlaceholderText(/note/i))
+    fireEvent.change(screen.getByPlaceholderText(/note/i), { target: { value: 'typed early' } })
+    // Force the meStatus effect to re-run with an unchanged 'in_review' status
+    // by handing a fresh record object (new reference, same status).
+    rerender(
+      <ReviewPanel vaultPath="/v" feature="f" type="spec" derivedStatus="in_review"
+        record={record({ 'me@o.c': { status: 'in_review', at: 't-new' } })} workflow={workflow} onActionComplete={() => {}} />
+    )
+    await new Promise((r) => setTimeout(r, 0))
+    expect((screen.getByPlaceholderText(/note/i) as HTMLTextAreaElement).value).toBe('typed early')
+  })
+
   it('closes the composer when the reviewer is no longer in_review', async () => {
     const { rerender } = render(
       <ReviewPanel vaultPath="/v" feature="f" type="spec" derivedStatus="in_review"
@@ -277,6 +318,28 @@ describe('Vault access section', () => {
     )
     await waitFor(() => screen.getByText('git@github.com:org/proj-signoff.git'))
     expect(screen.getByText(/reviewers clone this repo/i)).toBeInTheDocument()
+  })
+
+  it('does not throw an unhandled rejection when the clone-URL copy is rejected (#51)', async () => {
+    vi.mocked(window.signoff.vault.getRemote).mockResolvedValue('git@github.com:org/proj-signoff.git')
+    const writeText = vi.fn().mockRejectedValue(new Error('NotAllowedError'))
+    Object.assign(navigator, { clipboard: { writeText } })
+    const onUnhandled = vi.fn()
+    process.on('unhandledRejection', onUnhandled)
+    try {
+      render(
+        <ReviewPanel vaultPath="/v" feature="user-auth" type="spec" derivedStatus="pending" record={record({})} workflow={workflow} onActionComplete={() => {}} />
+      )
+      await waitFor(() => screen.getByText('git@github.com:org/proj-signoff.git'))
+      fireEvent.click(screen.getByRole('button', { name: /^copy$/i }))
+      await waitFor(() => expect(writeText).toHaveBeenCalled())
+      await new Promise((r) => setTimeout(r, 0))
+      expect(onUnhandled).not.toHaveBeenCalled()
+      // still functional
+      expect(screen.getByText('git@github.com:org/proj-signoff.git')).toBeInTheDocument()
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+    }
   })
 
   it('shows a configure hint when no remote is set', async () => {

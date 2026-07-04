@@ -29,7 +29,14 @@ export async function fetchActivityRows(deps: HttpDeps, since: string, until: st
     },
     (b) => {
       const body = (b ?? {}) as Record<string, unknown>;
-      return { items: (body.data as Record<string, unknown>[]) ?? [], nextCursor: body.has_more ? ((body.last_id as string) ?? null) : null };
+      const items = (body.data as Record<string, unknown>[]) ?? [];
+      // Prefer deriving the cursor from the last item's own id: the server may
+      // report has_more without a top-level last_id, and dropping the cursor
+      // there would silently truncate the results. Fall back to the top-level
+      // last_id when the last item has no usable id.
+      const lastId = items.length ? (items[items.length - 1].id as string | undefined) : undefined;
+      const nextCursor = body.has_more ? (lastId ?? (body.last_id as string) ?? null) : null;
+      return { items, nextCursor };
     },
     "after_id",
   );

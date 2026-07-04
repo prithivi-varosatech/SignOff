@@ -118,6 +118,35 @@ describe("handleCheck", () => {
     expect(result.status).toBe("in_review");
   });
 
+  it("reports stale: true on content drift even when the pull succeeds (no remote)", async () => {
+    // Regression for the check.ts/getApprovalStatus `stale` collision: content drift
+    // (getApprovalStatus stale) must not be clobbered by the remote-freshness `stale`.
+    const projectRoot = path.dirname(vaultPath);
+    const docPath = path.join(projectRoot, "spec.md");
+    await fs.writeFile(docPath, "# Spec\n");
+    const vault = await VaultManager.open(vaultPath);
+    await vault.submitForReview("user-auth", "spec", "spec.md", "dev@org.com", "Dev");
+
+    const submitted = (await readApproval(vaultPath, "user-auth", "spec"))!;
+    const originalHash = hashContent(await fs.readFile(docPath));
+    await writeApproval(vaultPath, {
+      ...submitted,
+      status: "approved" as const,
+      reviewers: { "arch@org.com": { status: "approved" as const, at: "2026-06-27T14:00:00Z", content_hash: originalHash } },
+      history: [...submitted.history, { action: "approved" as const, by: "arch@org.com", at: "2026-06-27T14:00:00Z", message: "LGTM", content_hash: originalHash }],
+    });
+
+    // Change the doc after approval; there is NO remote, so pull is a no-op
+    // (remote-freshness stale = false), but the approval is now content-stale.
+    await fs.writeFile(docPath, "# Spec CHANGED\n");
+
+    const result = await handleCheck(vaultPath, {
+      feature_name: "user-auth",
+      document_type: "spec",
+    });
+    expect(result.stale).toBe(true);
+  });
+
   it("reports stale: true when a remote is configured but the pull fails", async () => {
     const projectRoot = path.dirname(vaultPath);
     await fs.writeFile(path.join(projectRoot, "spec.md"), "# Spec\n");
@@ -134,6 +163,19 @@ describe("handleCheck", () => {
       document_type: "spec",
     });
     expect(result.stale).toBe(true);
+  });
+
+  it("accepts document_type 'adr' and returns its status", async () => {
+    const projectRoot = path.dirname(vaultPath);
+    await fs.writeFile(path.join(projectRoot, "adr.md"), "# ADR\n");
+    const vault = await VaultManager.open(vaultPath);
+    await vault.submitForReview("db-choice", "adr", "adr.md", "dev@org.com", "Dev");
+
+    const result = await handleCheck(vaultPath, {
+      feature_name: "db-choice",
+      document_type: "adr",
+    });
+    expect(result.status).toBe("pending");
   });
 
   it("throws if document_type is invalid", async () => {

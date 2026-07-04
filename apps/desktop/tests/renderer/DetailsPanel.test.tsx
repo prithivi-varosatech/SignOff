@@ -79,6 +79,27 @@ describe('DetailsPanel', () => {
     await waitFor(() => expect(window.signoff.features.setTicket).toHaveBeenCalledWith('/v', 'user-auth', { id: 'PROJ-8', url: 'https://t/8' }))
   })
 
+  it('does not persist a ticket when the id is empty even if a url is typed (#53.1)', async () => {
+    render(<DetailsPanel vaultPath="/v" feature={feature} categories={[]} onChanged={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: /add ticket/i }))
+    // type only a URL, leave the id blank
+    fireEvent.change(screen.getByLabelText(/ticket url/i), { target: { value: 'https://t/9' } })
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+    // give any async work a tick
+    await new Promise((r) => setTimeout(r, 0))
+    expect(window.signoff.features.setTicket).not.toHaveBeenCalled()
+  })
+
+  it('trims whitespace from the ticket id before persisting (#53.1)', async () => {
+    render(<DetailsPanel vaultPath="/v" feature={feature} categories={[]} onChanged={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: /add ticket/i }))
+    fireEvent.change(screen.getByLabelText(/ticket id/i), { target: { value: '  PROJ-9  ' } })
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+    await waitFor(() =>
+      expect(window.signoff.features.setTicket).toHaveBeenCalledWith('/v', 'user-auth', { id: 'PROJ-9', url: undefined }),
+    )
+  })
+
   it('opens the category manager from the Manage link', () => {
     const onManage = vi.fn()
     render(<DetailsPanel vaultPath="/v" feature={feature} categories={[]} onChanged={() => {}} onManageCategories={onManage} />)

@@ -94,13 +94,21 @@ function ThreadItem({
   const [posting, setPosting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // A refreshed thread list can unmount this ThreadItem while a mutation is in
+  // flight; guard trailing setState so we never touch a dead component. (#53.4)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
+
   async function handleResolve(): Promise<void> {
     setError(null)
     try {
       const result = await window.signoff.comments.setResolved(vaultPath, feature, type, thread.id, !thread.resolved)
       onRefresh(result)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (alive.current) setError(e instanceof Error ? e.message : String(e))
     }
   }
 
@@ -111,12 +119,15 @@ function ThreadItem({
     try {
       const result = await window.signoff.comments.addReply(vaultPath, feature, type, thread.id, replyBody.trim())
       onRefresh(result)
-      setReplyBody('')
-      setReplyOpen(false)
+      if (alive.current) {
+        setError(null)
+        setReplyBody('')
+        setReplyOpen(false)
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (alive.current) setError(e instanceof Error ? e.message : String(e))
     } finally {
-      setPosting(false)
+      if (alive.current) setPosting(false)
     }
   }
 

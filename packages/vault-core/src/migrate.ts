@@ -16,7 +16,12 @@ import { inferFeatureName } from "./feature.js";
 import { stageAndCommit } from "./git.js";
 import { simpleGit } from "simple-git";
 
-const DOC_TYPES: DocumentType[] = ["spec", "plan"];
+const DOC_TYPES: DocumentType[] = ["spec", "plan", "adr"];
+
+/** Vault subdirectory that holds copies/fallbacks for a given doc type. */
+function docTypeDir(type: DocumentType): string {
+  return type === "spec" ? "specs" : type === "plan" ? "plans" : "adrs";
+}
 
 async function moveIfExists(from: string, to: string): Promise<void> {
   try {
@@ -129,13 +134,13 @@ export async function migrateToIndex(
     const existingManifest = await readManifest(vaultPath);
     let hasUnmigrated = false;
     for (const type of DOC_TYPES) {
-      const dir = path.join(vaultPath, type === "spec" ? "specs" : "plans");
+      const dir = path.join(vaultPath, docTypeDir(type));
       let files: string[] = [];
       try { files = await fs.readdir(dir); } catch { /* dir absent — nothing to check */ }
       for (const f of files) {
         if (!f.endsWith(".md")) continue;
         const feature = f.slice(0, -3);
-        const fallbackRel = `.signoff/${type === "spec" ? "specs" : "plans"}/${feature}.md`;
+        const fallbackRel = `.signoff/${docTypeDir(type)}/${feature}.md`;
         if (getFeatureDoc(existingManifest, feature, type) !== fallbackRel) {
           hasUnmigrated = true;
           break;
@@ -184,11 +189,11 @@ export async function migrateToIndex(
     /* none */
   }
   for (const file of approvals) {
-    const m = file.match(/^(.+)\.(spec|plan)\.json$/);
+    const m = file.match(/^(.+)\.(spec|plan|adr)\.json$/);
     if (!m) continue;
     const [, feature, type] = m as [string, string, DocumentType];
     if (getFeatureDoc(manifest, feature, type)) continue;
-    const copyRel = `.signoff/${type === "spec" ? "specs" : "plans"}/${feature}.md`;
+    const copyRel = `.signoff/${docTypeDir(type)}/${feature}.md`;
     const copyAbs = path.join(projectRoot, copyRel);
     if (await fs.access(copyAbs).then(() => true).catch(() => false)) {
       // A vault-copy fallback was set — it IS resolved (to the copy). Only the
@@ -201,7 +206,7 @@ export async function migrateToIndex(
 
   // 3. Remove vault copies that were matched to project docs (not the fallbacks).
   for (const type of DOC_TYPES) {
-    const dir = path.join(vaultPath, type === "spec" ? "specs" : "plans");
+    const dir = path.join(vaultPath, docTypeDir(type));
     let files: string[] = [];
     try {
       files = await fs.readdir(dir);

@@ -1,6 +1,7 @@
 import {
   VaultManager,
   validateFeatureName,
+  projectRootOf,
   type DocumentType,
   type PublishResult,
   type Tier,
@@ -15,7 +16,11 @@ import { validateDocumentPath } from "./validate-input.js";
 export async function handleSubmit(
   vaultPath: string,
   args: unknown,
-  projectRoot: string = process.cwd()
+  // Default to the vault's own project root so path validation and content
+  // hashing share one base. recordSubmission reads/hashes the doc at
+  // projectRootOf(vaultPath); using process.cwd() diverges when the server
+  // runs with --vault outside cwd.
+  projectRoot: string = projectRootOf(vaultPath)
 ): Promise<PublishResult> {
   if (typeof args !== "object" || args === null) {
     throw new Error("args must be a plain object");

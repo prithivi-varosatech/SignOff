@@ -49,22 +49,21 @@ export async function writeApproval(
   await writeJsonAtomic(filePath, record);
 }
 
-const actionToStatus: Record<ApprovalHistoryEntry["action"], ApprovalStatus> = {
-  submitted: "pending",
-  resubmitted: "pending",
-  started_review: "in_review",
-  approved: "approved",
-  requested_changes: "rejected",
-  reopened: "in_review",
-};
-
+/**
+ * Append a history entry and return a new record. This does NOT set
+ * `record.status`: the authoritative status is derived from reviewers + policy
+ * via {@link deriveStatus}/{@link getApprovalStatus}. Stamping a status here
+ * from a single action would desync the persisted field from policy (e.g. a
+ * lone "approved" entry does not mean the workflow's required approvers are
+ * satisfied). The persisted `status` is preserved unchanged; consumers must
+ * read status through the policy-aware path.
+ */
 export function appendHistory(
   record: ApprovalRecord,
   entry: ApprovalHistoryEntry
 ): ApprovalRecord {
   return {
     ...record,
-    status: actionToStatus[entry.action],
     history: [...record.history, entry],
   };
 }
@@ -113,11 +112,12 @@ export async function getApprovalStatus(
   const status = deriveStatus(record, required, currentHash, {
     mode: opts?.forceMode ?? mode, minApprovals, diagramOk,
   });
+  const stale = currentHash !== null ? isStale(record, currentHash) : undefined;
   if (status === "approved") {
     const approvedEntry = [...record.history].reverse().find((e) => e.action === "approved");
-    return { status, approved_by: approvedEntry?.by, approved_at: approvedEntry?.at, ...(missing_diagram ? { missing_diagram } : {}) };
+    return { status, approved_by: approvedEntry?.by, approved_at: approvedEntry?.at, ...(stale ? { stale } : {}), ...(missing_diagram ? { missing_diagram } : {}) };
   }
-  return { status, ...(missing_diagram ? { missing_diagram } : {}) };
+  return { status, ...(stale ? { stale } : {}), ...(missing_diagram ? { missing_diagram } : {}) };
 }
 
 /**

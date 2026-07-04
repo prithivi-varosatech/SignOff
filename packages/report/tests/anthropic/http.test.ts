@@ -56,4 +56,21 @@ describe("paginate", () => {
     expect(urls[0]).not.toContain("page=");
     expect(urls[1]).toContain("page=cur2");
   });
+
+  it("breaks when the cursor does not advance instead of spinning to the cap", async () => {
+    const urls: string[] = [];
+    // has_more stays true and the cursor is always "same" — a non-advancing cursor.
+    const pages = [{ data: [1], has_more: true, next_page: "same" }];
+    const items = await paginate<number>(
+      deps(fakeFetch(pages, urls)),
+      "https://api.anthropic.com/list",
+      { limit: "1000" },
+      (b: any) => ({ items: b.data, nextCursor: b.has_more ? b.next_page : null }),
+      "page",
+    );
+    // first fetch (no cursor) + one fetch with page=same, then it detects the
+    // cursor did not advance and stops — 2 requests, not 10000.
+    expect(urls.length).toBe(2);
+    expect(items).toEqual([1, 1]);
+  });
 });

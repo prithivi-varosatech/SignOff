@@ -88,6 +88,53 @@ describe("migrateToIndex", () => {
     expect(getFeatureDoc(m, "capacity-planning", "plan")).toBeNull();
   });
 
+  it("maps an adr project doc and resolves its approval instead of dropping it", async () => {
+    // Old-layout adr copy in the vault + a matching project doc + a pending approval.
+    await fs.mkdir(path.join(vaultPath, "adrs"), { recursive: true });
+    await fs.writeFile(path.join(vaultPath, "adrs", "db-choice.md"), "# old copy\n");
+    await writeApproval(vaultPath, {
+      document: "adr.md", feature: "db-choice", type: "adr", workflow: "adr",
+      status: "pending", history: [{ action: "submitted", by: "d@o.c", at: "t", message: null }],
+    });
+    await fs.mkdir(path.join(projectRoot, "docs", "adrs"), { recursive: true });
+    // Under an /adrs/ path segment classifyDoc returns "adr"; the -design suffix
+    // is stripped by inferFeatureName so the feature is "db-choice".
+    await fs.writeFile(path.join(projectRoot, "docs", "adrs", "2026-06-27-db-choice-design.md"), "# real\n");
+
+    const res = await migrateToIndex(vaultPath);
+    expect(res.migrated).toBe(true);
+
+    const m = await readManifest(vaultPath);
+    expect(getFeatureDoc(m, "db-choice", "adr")).toBe("docs/adrs/2026-06-27-db-choice-design.md");
+    // The mapped project doc exists, so the vault copy is deleted.
+    await expect(fs.stat(path.join(vaultPath, "adrs", "db-choice.md"))).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("keeps the vault adr copy as a fallback when no project doc matches", async () => {
+    await fs.mkdir(path.join(vaultPath, "adrs"), { recursive: true });
+    await fs.writeFile(path.join(vaultPath, "adrs", "orphan.md"), "# orphan adr\n");
+    await writeApproval(vaultPath, {
+      document: "adr.md", feature: "orphan", type: "adr", workflow: "adr",
+      status: "approved", history: [{ action: "approved", by: "d@o.c", at: "t", message: null }],
+    });
+    const res = await migrateToIndex(vaultPath);
+    expect(res.unresolved).not.toContain("orphan/adr");
+    const m = await readManifest(vaultPath);
+    expect(getFeatureDoc(m, "orphan", "adr")).toBe(".signoff/adrs/orphan.md");
+    expect((await fs.stat(path.join(vaultPath, "adrs", "orphan.md"))).isFile()).toBe(true);
+  });
+
+  it("records an unresolved adr when neither a project doc nor a vault copy exists", async () => {
+    await writeApproval(vaultPath, {
+      document: "adr.md", feature: "ghost", type: "adr", workflow: "adr",
+      status: "approved", history: [{ action: "approved", by: "d@o.c", at: "t", message: null }],
+    });
+    const res = await migrateToIndex(vaultPath);
+    expect(res.unresolved).toContain("ghost/adr");
+    const m = await readManifest(vaultPath);
+    expect(getFeatureDoc(m, "ghost", "adr")).toBeNull();
+  });
+
   it("classifies a real plan ('user-auth-plan.md') as a plan", async () => {
     await fs.mkdir(path.join(projectRoot, "docs"), { recursive: true });
     await fs.writeFile(path.join(projectRoot, "docs", "2026-06-27-user-auth-plan.md"), "# plan\n");

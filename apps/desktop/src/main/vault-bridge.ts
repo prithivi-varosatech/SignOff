@@ -543,21 +543,38 @@ export async function reviewAction(
   message?: string | null
 ): Promise<ReviewResult> {
   const { email } = await resolveVaultAuthor(vaultPath)
-  // enforcement: when a required list exists, only its members may act (before the transaction)
-  let wf: WorkflowConfig | null = null
-  try { wf = getWorkflowForType(await readWorkflows(vaultPath), type) } catch { wf = null }
-  const required = wf?.required_approvers ?? []
-  if (required.length && !required.includes(email)) {
-    throw new Error(`only ${required.join(', ')} may review ${feature}/${type}`)
-  }
+  // Read the workflow config, enforce membership, and derive status ALL inside
+  // the transaction — after pullRebase advances workflows.json from the remote —
+  // so enforcement and status derivation use the same post-pull state we commit.
+  //
+  // Security gate (issue #46): a corrupt/unreadable workflows.json leaves the
+  // required-approver set UNKNOWN. We must NOT coerce that to [] (which would
+  // both skip membership enforcement and let deriveStatus treat "any reviewer
+  // wins"). Instead we fail CLOSED: refuse the action, and — should we ever
+  // reach deriveStatus with an unknown set — pass `null` (never []) so vault-core
+  // never returns "approved". Only an intentionally-empty required_approvers from
+  // a *successfully parsed* config is treated as [].
   return transact(vaultPath, async () => {
+    let wf: WorkflowConfig
+    try {
+      wf = getWorkflowForType(await readWorkflows(vaultPath), type)
+    } catch (err) {
+      // Config unreadable/unparseable → required set unknown → fail closed.
+      throw new Error(
+        `refusing to review ${feature}/${type}: workflow config is unreadable (${err instanceof Error ? err.message : String(err)})`
+      )
+    }
+    const required = wf.required_approvers ?? []
+    if (required.length && !required.includes(email)) {
+      throw new Error(`only ${required.join(', ')} may review ${feature}/${type}`)
+    }
     const record = await readApproval(vaultPath, feature, type)
     if (!record) throw new Error(`no approval record for ${feature}/${type}`)
     const abs = resolveDocPath(vaultPath, await readManifest(vaultPath), feature, type)
     let hash: string | undefined
     try { hash = abs ? hashContent(await fs.readFile(abs)) : undefined } catch { hash = undefined }
     let updated = applyReviewerAction(record, email, action, new Date().toISOString(), hash, message ?? null)
-    updated = { ...updated, status: deriveStatus(updated, required, hash ?? null, { mode: wf?.approval_mode, minApprovals: wf?.min_approvals }) }
+    updated = { ...updated, status: deriveStatus(updated, required, hash ?? null, { mode: wf.approval_mode, minApprovals: wf.min_approvals }) }
     await writeApproval(vaultPath, updated)
     return { files: [approvalRelPath(feature, type)], message: `review: ${action} ${feature}/${type} by ${email}` }
   })

@@ -79,6 +79,9 @@ export function ReviewPanel({
   // Ref guard: `busy` state updates asynchronously, so a fast double-click can
   // fire two actions before the disabled state lands. The ref blocks the second.
   const busyRef = useRef(false)
+  // "Copied" reset timer — cleared on unmount so setCopied never fires late.
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current) }, [])
   const [vaultRemote, setVaultRemote] = useState<string | null | undefined>(undefined)
   const [hasClaudeMd, setHasClaudeMd] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -107,10 +110,17 @@ export function ReviewPanel({
 
   function copyRemote(): void {
     if (!vaultRemote) return
-    navigator.clipboard.writeText(vaultRemote).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    })
+    navigator.clipboard.writeText(vaultRemote).then(
+      () => {
+        setCopied(true)
+        if (copyTimer.current) clearTimeout(copyTimer.current)
+        copyTimer.current = setTimeout(() => setCopied(false), 1500)
+      },
+      () => {
+        // Clipboard can reject (unfocused window / denied permission). Copying
+        // the clone URL is a convenience — swallow rather than crash.
+      },
+    )
   }
 
   async function act(action: ReviewAction): Promise<void> {
@@ -158,9 +168,18 @@ export function ReviewPanel({
   // Current user's reviewer status
   const meStatus: ReviewerStatus = record?.reviewers?.[authorEmail]?.status ?? 'pending'
 
-  // Reset composer when reviewer leaves in_review
+  // Reset the composer only on an actual transition OUT of 'in_review' — not on
+  // every recompute. Otherwise a background auto-sync (record reload) or the
+  // initial async authorEmail flip (''→resolved, meStatus pending→in_review)
+  // would wipe a half-typed note. We track the previous meStatus to detect the
+  // real edge, and skip the very first run (no prior status to leave). (#52)
+  const prevMeStatus = useRef<ReviewerStatus | null>(null)
   useEffect(() => {
-    if (meStatus !== 'in_review') { setPendingAction(null); setNote(''); setActionError(null) }
+    const prev = prevMeStatus.current
+    prevMeStatus.current = meStatus
+    if (prev === 'in_review' && meStatus !== 'in_review') {
+      setPendingAction(null); setNote(''); setActionError(null)
+    }
   }, [meStatus])
 
   // Whether the current user is a member (can act)

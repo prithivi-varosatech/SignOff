@@ -31,7 +31,9 @@ export async function getJson(
 /**
  * Generic cursor paginator. Calls getJson repeatedly, threading `nextCursor`
  * back as `cursorParam`, accumulating `items`, until `extract` returns
- * `nextCursor === null`. A page cap guards against a runaway loop.
+ * `nextCursor === null`. Two guards prevent a runaway loop: a page cap, and a
+ * non-advancing-cursor break (if the server keeps `has_more` true but hands
+ * back the same cursor, we stop rather than spin to the cap).
  */
 export async function paginate<T>(
   deps: HttpDeps,
@@ -48,6 +50,7 @@ export async function paginate<T>(
     const { items, nextCursor } = extract(body);
     out.push(...items);
     if (!nextCursor) break;
+    if (nextCursor === cursor) break; // cursor did not advance — stop to avoid spinning
     cursor = nextCursor;
   }
   return out;

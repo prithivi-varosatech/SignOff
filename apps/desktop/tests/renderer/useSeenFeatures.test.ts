@@ -40,16 +40,37 @@ describe('useSeenFeatures', () => {
   })
 
   it('tracks seen-state per vault path independently', () => {
+    // vault-a seeds 'shared' into its own baseline and persists it under its key.
     renderHook(() => useSeenFeatures('/vault-a', ['shared']))
-    const { result } = renderHook(() => useSeenFeatures('/vault-b', []))
-    // 'shared' was the baseline for vault-a, but is brand new to vault-b
+    // vault-b is a brand-new, never-seen vault (its own key is empty). It seeds
+    // from its empty snapshot, so vault-a's 'shared' baseline must not leak in:
+    // 'shared' arriving later reads as New for vault-b.
     const { result: r2, rerender } = renderHook(
       ({ names }) => useSeenFeatures('/vault-b', names),
       { initialProps: { names: [] as string[] } }
     )
     rerender({ names: ['shared'] })
     expect(r2.current.isNew('shared')).toBe(true)
-    expect(result.current.isNew('shared')).toBe(true)
+    // vault-a still owns 'shared' as part of its baseline (not New there).
+    const { result: rA } = renderHook(() => useSeenFeatures('/vault-a', ['shared']))
+    expect(rA.current.isNew('shared')).toBe(false)
+  })
+
+  it('does not stickily flag pre-existing features that arrive after the seed for an already-seen vault (#53.2)', () => {
+    // Already-seen vault: a baseline persisted from a prior session lists the
+    // features the reviewer knows. This session's index loads incrementally, so
+    // it seeds from a narrower persisted set and the rest of the (pre-existing)
+    // features surface via refresh(). They must be reconciled into the baseline,
+    // not flagged New. Persist a baseline that omits a feature which then arrives.
+    window.localStorage.setItem('signoff.seen./vault', JSON.stringify(['user-auth']))
+    const { result, rerender } = renderHook(
+      ({ names }) => useSeenFeatures('/vault', names),
+      { initialProps: { names: ['user-auth'] as string[] } }
+    )
+    // 'payments' existed all along but only now surfaces in the list.
+    rerender({ names: ['user-auth', 'payments'] })
+    expect(result.current.isNew('user-auth')).toBe(false)
+    expect(result.current.isNew('payments')).toBe(false)
   })
 
   it('flags nothing when there is no open vault', () => {

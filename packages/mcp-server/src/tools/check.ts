@@ -19,9 +19,9 @@ export async function handleCheck(
   if (typeof feature_name !== "string" || feature_name.length === 0) {
     throw new Error("feature_name must be a non-empty string");
   }
-  if (document_type !== "spec" && document_type !== "plan") {
+  if (document_type !== "spec" && document_type !== "plan" && document_type !== "adr") {
     throw new Error(
-      `document_type must be "spec" or "plan", got: ${String(document_type)}`
+      `document_type must be "spec", "plan", or "adr", got: ${String(document_type)}`
     );
   }
 
@@ -45,5 +45,8 @@ export async function handleCheck(
   }
 
   const status = await getApprovalStatus(vaultPath, feature_name, document_type as DocumentType);
-  return { ...status, stale };
+  // Two distinct "stale" signals share one field: pull-freshness (computed above) and
+  // content-drift (from getApprovalStatus — approved doc changed since approval). Report
+  // stale when EITHER holds so a spread here cannot silently mask content drift.
+  return { ...status, stale: stale || status.stale === true };
 }

@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "signoff": {
+      "command": "node",
+      "args": [
+        "/Users/jugalraj/.signoff/tools/signoff-mcp.mjs",
+        "--vault",
+        "/Users/jugalraj/Documents/Projects/Chuckle/.signoff"
+      ]
+    }
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"/Users/jugalraj/.signoff/tools/signoff-gate.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -179,10 +179,15 @@ export function DetailsPanel({ vaultPath, feature, categories, onChanged, onMana
                 />
                 <button
                   onClick={() => {
-                    void commitTicket({ id: tId, url: tUrl || undefined })
+                    const id = tId.trim()
+                    // A ticket with no id renders an empty chip and is meaningless —
+                    // ignore the save (a stray URL alone is not a ticket). (#53.1)
+                    if (!id) return
+                    void commitTicket({ id, url: tUrl.trim() || undefined })
                     setEditingTicket(false)
                   }}
-                  className="text-[11px] px-2 py-1 rounded-md bg-iris text-white font-medium hover:brightness-95"
+                  disabled={!tId.trim()}
+                  className="text-[11px] px-2 py-1 rounded-md bg-iris text-white font-medium hover:brightness-95 disabled:opacity-50"
                 >
                   Save
                 </button>

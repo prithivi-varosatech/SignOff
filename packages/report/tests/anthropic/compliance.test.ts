@@ -34,6 +34,27 @@ describe("fetchActivityRows", () => {
     expect(byKey["u@x.com|2026-07-03"].activity_count).toBe(1);
   });
 
+  it("advances via the last item's own id when has_more but no top-level cursor", async () => {
+    const urls: string[] = [];
+    const pages = [
+      // has_more: true but NO top-level last_id — must fall back to the last item's id (a2).
+      { data: [act("a1", "u@x.com", "claude_chat_created", "2026-07-02T09:00:00Z"), act("a2", "u@x.com", "claude_file_uploaded", "2026-07-02T10:00:00Z")], has_more: true },
+      { data: [act("a3", "u@x.com", "claude_chat_created", "2026-07-03T11:00:00Z")], has_more: false },
+    ];
+    let i = 0;
+    const f = ((url: string) => {
+      urls.push(url);
+      const body = pages[Math.min(i, pages.length - 1)]; i++;
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body), text: () => Promise.resolve("") });
+    }) as unknown as typeof fetch;
+
+    const rows = await fetchActivityRows(deps(f), "2026-07-01", "2026-07-03");
+    expect(urls[1]).toContain("after_id=a2");
+    const byKey = Object.fromEntries(rows.map((r) => [`${r.actor}|${r.date}`, r]));
+    expect(byKey["u@x.com|2026-07-02"].activity_count).toBe(2);
+    expect(byKey["u@x.com|2026-07-03"].activity_count).toBe(1);
+  });
+
   it("drops non-user actors (no email)", async () => {
     const f = (() => Promise.resolve({
       ok: true, status: 200,

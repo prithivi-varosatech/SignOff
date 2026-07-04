@@ -112,7 +112,7 @@ export function createServer(vaultPath: string): Server {
             },
             document_type: {
               type: "string",
-              enum: ["spec", "plan"],
+              enum: ["spec", "plan", "adr"],
             },
           },
           required: ["feature_name", "document_type"],

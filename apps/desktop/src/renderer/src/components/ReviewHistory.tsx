@@ -32,7 +32,10 @@ export function ReviewHistory({ history }: Props): React.ReactElement {
       <h3 className="text-[11px] font-semibold text-fg/45 mb-3">Review history</h3>
       <ol className="relative space-y-3">
         {history.map((entry, i) => (
-          <li key={i} className="relative pl-5">
+          // Stable key from the entry's own fields, not the array index: a
+          // rebased/merged history can reorder entries, and an index key would
+          // then mis-associate rendered content with the wrong entry. (#53.3)
+          <li key={`${entry.at}|${entry.action}|${entry.by}`} className="relative pl-5">
             <span
               className={`absolute left-0 top-1.5 w-2 h-2 rounded-full ring-4 ring-white ${dotColor(entry.action)}`}
             />

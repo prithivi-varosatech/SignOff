@@ -5,20 +5,42 @@ import os from "node:os";
 import {
   VaultManager,
   writeApproval,
-  appendHistory,
   readApproval,
+  hashContent,
 } from "@signoff/vault-core";
 import { handleList } from "../src/tools/list.js";
 
 let tmpDir: string;
 let vaultPath: string;
 
-async function submitDoc(feature: string, type: "spec" | "plan") {
+async function submitDoc(feature: string, type: "spec" | "plan" | "adr") {
   const projectRoot = path.dirname(vaultPath);
   const relPath = `${feature}-${type}.md`;
   await fs.writeFile(path.join(projectRoot, relPath), `# ${feature} ${type}\n`);
   const vault = await VaultManager.open(vaultPath);
   await vault.submitForReview(feature, type, relPath, "dev@org.com", "Dev");
+  return path.join(projectRoot, relPath);
+}
+
+/**
+ * Genuinely approve a document per policy: mark a reviewer as approved with the
+ * doc's current content_hash so deriveStatus resolves to "approved" (the default
+ * plan workflow has an empty required-approver set and no diagram requirement).
+ */
+async function approveDoc(feature: string, type: "spec" | "plan" | "adr", docAbsPath: string) {
+  const record = (await readApproval(vaultPath, feature, type))!;
+  const contentHash = hashContent(await fs.readFile(docAbsPath));
+  const approved = {
+    ...record,
+    reviewers: {
+      "arch@org.com": { status: "approved" as const, at: "2026-06-27T14:00:00Z", content_hash: contentHash },
+    },
+    history: [
+      ...record.history,
+      { action: "approved" as const, by: "arch@org.com", at: "2026-06-27T14:00:00Z", message: "LGTM", content_hash: contentHash },
+    ],
+  };
+  await writeApproval(vaultPath, approved);
 }
 
 beforeEach(async () => {
@@ -59,30 +81,57 @@ describe("handleList", () => {
     expect(features).toEqual(["payment-gw", "user-auth"]);
   });
 
-  it("does not include approved documents", async () => {
-    await submitDoc("user-auth", "spec");
-    const record = (await readApproval(vaultPath, "user-auth", "spec"))!;
-    const approved = appendHistory(record, {
-      action: "approved",
-      by: "arch@org.com",
-      at: new Date().toISOString(),
-      message: null,
-    });
-    await writeApproval(vaultPath, approved);
+  it("includes a pending adr", async () => {
+    await submitDoc("db-choice", "adr");
+    const result = await handleList(vaultPath);
+    expect(result).toHaveLength(1);
+    expect(result[0].feature).toBe("db-choice");
+    expect(result[0].type).toBe("adr");
+  });
+
+  it("does not include a genuinely-approved document (policy-derived, not a stamped status)", async () => {
+    // Use a plan: the default plan workflow has no diagram requirement, so an
+    // approved reviewer whose content_hash matches derives "approved".
+    const docPath = await submitDoc("user-auth", "plan");
+    await approveDoc("user-auth", "plan", docPath);
 
     const result = await handleList(vaultPath);
     expect(result).toHaveLength(0);
   });
 
+  it("still includes a doc whose persisted status was flipped but policy leaves pending", async () => {
+    // Regression for the desync bug: a record can carry a stale/misleading
+    // persisted status="approved" while reviewers/policy do NOT clear it. The
+    // authoritative path (getApprovalStatus) must still treat it as pending and
+    // list_pending must include it.
+    const docPath = await submitDoc("user-auth", "plan");
+    const record = (await readApproval(vaultPath, "user-auth", "plan"))!;
+    // No reviewer has actually approved — but the persisted status lies.
+    await writeApproval(vaultPath, { ...record, status: "approved" });
+
+    const result = await handleList(vaultPath);
+    expect(result).toHaveLength(1);
+    expect(result[0].feature).toBe("user-auth");
+    expect(result[0].type).toBe("plan");
+    // docPath retained to mirror the approve helper signature usage.
+    expect(docPath).toContain("user-auth-plan.md");
+  });
+
   it("does not include rejected documents", async () => {
-    await submitDoc("user-auth", "spec");
-    const record = (await readApproval(vaultPath, "user-auth", "spec"))!;
-    const rejected = appendHistory(record, {
-      action: "rejected",
-      by: "arch@org.com",
-      at: new Date().toISOString(),
-      message: "needs work",
-    });
+    const docPath = await submitDoc("user-auth", "plan");
+    const record = (await readApproval(vaultPath, "user-auth", "plan"))!;
+    const contentHash = hashContent(await fs.readFile(docPath));
+    // A required reviewer requesting changes derives "rejected" via policy.
+    const rejected = {
+      ...record,
+      reviewers: {
+        "arch@org.com": { status: "changes_requested" as const, at: "2026-06-27T12:00:00Z", content_hash: contentHash },
+      },
+      history: [
+        ...record.history,
+        { action: "requested_changes" as const, by: "arch@org.com", at: "2026-06-27T12:00:00Z", message: "needs work", content_hash: contentHash },
+      ],
+    };
     await writeApproval(vaultPath, rejected);
 
     const result = await handleList(vaultPath);
