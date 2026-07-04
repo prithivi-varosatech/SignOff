@@ -43,6 +43,8 @@ import {
   setFeatureTagsBridge,
   setFeatureTierBridge,
   setFeatureTicketBridge,
+  readConfigBridge,
+  updateConfigBridge,
 } from './vault-bridge.js'
 import {
   applyInstall,
@@ -158,6 +160,8 @@ function registerIpcHandlers(): void {
   ipcMain.handle('vault:clone', (_e, { url, destDir }) => cloneVault(url, destDir))
   ipcMain.handle('vault:sync-state', (_e, { vaultPath }) => getSyncStateBridge(vaultPath))
   ipcMain.handle('vault:connect-claude', (_e, { vaultPath }) => connectClaudeCode(vaultPath))
+  ipcMain.handle('vault:read-config', (_e, { vaultPath }) => readConfigBridge(vaultPath))
+  ipcMain.handle('vault:update-config', (_e, { vaultPath, patch }) => updateConfigBridge(vaultPath, patch))
   ipcMain.handle('install:status', (_e, { vaultPath }) => installStatus(dirname(vaultPath)))
   ipcMain.handle('install:apply', (_e, { vaultPath, components }) => applyInstall(dirname(vaultPath), vaultPath, components))
   ipcMain.handle('install:remove', (_e, { vaultPath, components }) => removeInstall(dirname(vaultPath), components))

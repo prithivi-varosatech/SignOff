@@ -57,24 +57,27 @@ describe('VaultSwitcher', () => {
     await waitFor(() => screen.getByText(/no projects/i))
   })
 
-  it('two-step setup: picks folder, shows form, calls create with approvers', async () => {
+  it('setup: picks a folder then launches the SetupWizard, which creates the vault with approvers', async () => {
     vi.mocked(window.signoff.vault.list).mockResolvedValue([])
     vi.mocked(window.signoff.vault.selectDirectory).mockResolvedValue('/new/path')
     vi.mocked(window.signoff.vault.create).mockResolvedValue({
       name: 'path',
       path: '/new/path/.signoff',
     })
+    vi.mocked(window.signoff.vault.updateConfig).mockResolvedValue({ name: 'path' } as never)
     vi.mocked(window.signoff.vault.onSetupProgress).mockReturnValue(() => {})
     const onSelected = vi.fn()
     render(<VaultSwitcher onVaultSelected={onSelected} />)
     await waitFor(() => screen.getByText(/set up in a project/i))
     fireEvent.click(screen.getByText(/set up in a project/i))
     await waitFor(() => expect(window.signoff.vault.selectDirectory).toHaveBeenCalled())
-    // form should appear with an approvers input
-    await waitFor(() => expect(screen.getByRole('textbox', { name: /approvers/i })).toBeInTheDocument())
+    // the wizard's step 1 (Project) should appear, with name defaulted from the folder
+    await waitFor(() => expect(screen.getByText(/step 1\/3/i)).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Reviewers
     fireEvent.change(screen.getByRole('textbox', { name: /approvers/i }), {
       target: { value: 'lead@o.c' },
     })
+    fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Remote
     fireEvent.click(screen.getByRole('button', { name: /^create$/i }))
     await waitFor(() =>
       expect(window.signoff.vault.create).toHaveBeenCalledWith('/new/path', 'path', ['lead@o.c'])
@@ -82,7 +85,7 @@ describe('VaultSwitcher', () => {
     await waitFor(() => expect(onSelected).toHaveBeenCalledWith('/new/path/.signoff', 'path'))
   })
 
-  it('shows progress bar when onSetupProgress fires done/total', async () => {
+  it('shows progress bar when onSetupProgress fires done/total during wizard create', async () => {
     let capturedCb: ((p: { done: number; total: number }) => void) | null = null
     vi.mocked(window.signoff.vault.list).mockResolvedValue([])
     vi.mocked(window.signoff.vault.selectDirectory).mockResolvedValue('/new/path')
@@ -97,6 +100,8 @@ describe('VaultSwitcher', () => {
     await waitFor(() => screen.getByText(/set up in a project/i))
     fireEvent.click(screen.getByText(/set up in a project/i))
     await waitFor(() => expect(window.signoff.vault.selectDirectory).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Reviewers
+    fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Remote
     await waitFor(() => screen.getByRole('button', { name: /^create$/i }))
     fireEvent.click(screen.getByRole('button', { name: /^create$/i }))
     // simulate progress event
@@ -111,7 +116,7 @@ describe('VaultSwitcher', () => {
     expect(screen.getByText(/2 of 5/i)).toBeInTheDocument()
   })
 
-  it('ignores a second Create click while setup is in flight', async () => {
+  it('ignores a second Create click while wizard setup is in flight', async () => {
     vi.mocked(window.signoff.vault.list).mockResolvedValue([])
     vi.mocked(window.signoff.vault.selectDirectory).mockResolvedValue('/new/path')
     // create never resolves, so the first invocation stays in flight
@@ -122,6 +127,8 @@ describe('VaultSwitcher', () => {
     render(<VaultSwitcher onVaultSelected={() => {}} />)
     await waitFor(() => screen.getByText(/set up in a project/i))
     fireEvent.click(screen.getByText(/set up in a project/i))
+    fireEvent.click(await screen.findByRole('button', { name: /next/i })) // → Reviewers
+    fireEvent.click(screen.getByRole('button', { name: /next/i })) // → Remote
     await waitFor(() => screen.getByRole('button', { name: /^create$/i }))
     const createButton = screen.getByRole('button', { name: /^create$/i })
     // double-click before the busy paint swaps the form for the progress bar

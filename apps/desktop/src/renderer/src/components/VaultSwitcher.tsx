@@ -1,14 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { VaultInfo } from '@shared/ipc-types'
 import { Logo } from './Logo'
+import { SetupWizard } from './SetupWizard'
 
 interface Props {
   onVaultSelected: (vaultPath: string, vaultName: string) => void
-}
-
-/** The last path segment of a folder, used as the default project name. */
-function basename(dir: string): string {
-  return dir.split(/[\\/]/).filter(Boolean).pop() || 'project'
 }
 
 export function VaultSwitcher({ onVaultSelected }: Props): React.ReactElement {
@@ -16,9 +12,6 @@ export function VaultSwitcher({ onVaultSelected }: Props): React.ReactElement {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [setupDir, setSetupDir] = useState<string | null>(null)
-  const [setupName, setSetupName] = useState('')
-  const [setupApprovers, setSetupApprovers] = useState('')
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [cloneOpen, setCloneOpen] = useState(false)
   const [cloneUrl, setCloneUrl] = useState('')
   const busyRef = useRef(false)
@@ -57,41 +50,10 @@ export function VaultSwitcher({ onVaultSelected }: Props): React.ReactElement {
     const dir = await window.signoff.vault.selectDirectory()
     if (!dir) return
     setSetupDir(dir)
-    setSetupName(basename(dir))
-    setSetupApprovers('')
-  }
-
-  async function handleConfirmSetup(): Promise<void> {
-    if (busyRef.current) return
-    if (!setupDir) return
-    const trimmedName = setupName.trim()
-    if (!trimmedName) return
-    const parsedApprovers = setupApprovers
-      .split(/[,\n]/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-    busyRef.current = true
-    setBusy(true)
-    setProgress(null)
-    const unsub = window.signoff.vault.onSetupProgress((p) => setProgress(p)) ?? (() => {})
-    try {
-      const vault = await window.signoff.vault.create(setupDir, trimmedName, parsedApprovers)
-      setSetupDir(null)
-      onVaultSelected(vault.path, vault.name)
-    } catch (e) {
-      setError(`Setup failed: ${e instanceof Error ? e.message : String(e)}`)
-    } finally {
-      busyRef.current = false
-      unsub()
-      setBusy(false)
-      setProgress(null)
-    }
   }
 
   function handleCancelSetup(): void {
     setSetupDir(null)
-    setSetupName('')
-    setSetupApprovers('')
     setError(null)
   }
 
@@ -188,79 +150,11 @@ export function VaultSwitcher({ onVaultSelected }: Props): React.ReactElement {
           </div>
         )}
 
-        {busy ? (
+        {setupDir !== null ? (
+          <SetupWizard dir={setupDir} onCancel={handleCancelSetup} onCreated={(p, n) => onVaultSelected(p, n)} />
+        ) : busy ? (
           <div className="rounded-xl border border-border bg-surface/60 px-5 py-6">
-            {progress && progress.total > 0 ? (
-              <>
-                <div
-                  role="progressbar"
-                  aria-valuenow={progress.done}
-                  aria-valuemin={0}
-                  aria-valuemax={progress.total}
-                  className="h-1.5 rounded-full bg-border overflow-hidden"
-                >
-                  <div
-                    className="h-full bg-iris transition-all"
-                    style={{ width: `${(progress.done / progress.total) * 100}%` }}
-                  />
-                </div>
-                <p className="text-[12px] text-fg/50 mt-1">
-                  {progress.done < progress.total
-                    ? `Configuring ${progress.done} of ${progress.total}…`
-                    : 'Finalizing…'}
-                </p>
-              </>
-            ) : (
-              <p className="text-[13px] text-fg/50 text-center">Setting up…</p>
-            )}
-          </div>
-        ) : setupDir !== null ? (
-          <div className="rounded-xl border border-border bg-surface px-5 py-5 flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="setup-project-name" className="text-[11px] font-semibold text-fg/50">
-                Project name
-              </label>
-              <input
-                id="setup-project-name"
-                aria-label="Project name"
-                type="text"
-                value={setupName}
-                onChange={(e) => setSetupName(e.target.value)}
-                className="w-full rounded-lg border border-border bg-surface text-fg/80 px-3 py-2 text-[13px] focus:outline-none focus:ring-1 focus:ring-iris"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="setup-approvers" className="text-[11px] font-semibold text-fg/50">
-                Approvers
-              </label>
-              <textarea
-                id="setup-approvers"
-                aria-label="Approvers"
-                placeholder="lead@example.com, arch@example.com"
-                value={setupApprovers}
-                onChange={(e) => setSetupApprovers(e.target.value)}
-                rows={3}
-                className="w-full rounded-lg border border-border bg-surface text-fg/80 px-3 py-2 text-[13px] resize-none focus:outline-none focus:ring-1 focus:ring-iris"
-              />
-              <p className="text-[11.5px] text-fg/40 leading-snug">
-                Approvers sign off using their git email — leave empty to let anyone approve.
-              </p>
-            </div>
-            <div className="flex gap-2.5">
-              <button
-                onClick={handleConfirmSetup}
-                disabled={busy}
-                className="flex-1 px-4 py-2.5 rounded-lg bg-iris text-white text-[13px] font-semibold hover:bg-iris-ink active:brightness-95 disabled:opacity-50 transition"
-              >
-                Create
-              </button>
-              <button
-                onClick={handleCancelSetup}
-                className="flex-1 px-4 py-2.5 rounded-lg border border-border bg-surface text-fg/80 text-[13px] font-medium hover:bg-app transition"
-              >
-                Cancel
-              </button>
-            </div>
+            <p className="text-[13px] text-fg/50 text-center">Setting up…</p>
           </div>
         ) : cloneOpen ? (
           <div className="rounded-xl border border-border bg-surface px-5 py-5 flex flex-col gap-4">

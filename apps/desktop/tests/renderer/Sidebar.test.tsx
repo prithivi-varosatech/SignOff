@@ -105,6 +105,43 @@ describe('Sidebar', () => {
     expect(onSync).toHaveBeenCalled()
   })
 
+  it('opens settings from the gear', () => {
+    const onOpenSettings = vi.fn()
+    render(
+      <Sidebar
+        vaultName="vault"
+        features={[]}
+        selected={null}
+        onSelect={() => {}}
+        onSync={() => {}}
+        onOpenSettings={onOpenSettings}
+      />
+    )
+    fireEvent.click(screen.getByLabelText('Settings'))
+    expect(onOpenSettings).toHaveBeenCalled()
+  })
+
+  it('shows the vault alias in the project selector when set, falling back to vaultName', () => {
+    const { rerender } = render(
+      <Sidebar vaultName="vault" features={[]} selected={null} onSelect={() => {}} onSync={() => {}} />
+    )
+    expect(screen.getByText('vault')).toBeInTheDocument()
+    rerender(
+      <Sidebar
+        vaultName="vault"
+        vaultAlias="My Project"
+        vaultDescription="A description"
+        features={[]}
+        selected={null}
+        onSelect={() => {}}
+        onSync={() => {}}
+      />
+    )
+    const label = screen.getByText('My Project')
+    expect(label).toBeInTheDocument()
+    expect(label).toHaveAttribute('title', 'A description')
+  })
+
   it('renders a tier badge for light/heavy features but not for standard', () => {
     const fs: FeatureEntry[] = [
       { name: 'light-feature', spec: 'pending', plan: 'not_found', adr: 'not_found', category: null, tags: [], tier: 'light', ticket: null, paths: {} },

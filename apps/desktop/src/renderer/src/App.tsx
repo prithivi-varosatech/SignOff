@@ -6,6 +6,7 @@ import { Inspector } from './components/Inspector'
 import { StatusBar } from './components/StatusBar'
 import { GitPanel } from './components/GitPanel'
 import { CategoryManager } from './components/CategoryManager'
+import { SettingsModal } from './components/SettingsModal'
 import { useVault } from './hooks/useVault'
 import { useAutoSync } from './hooks/useAutoSync'
 import { useSeenFeatures } from './hooks/useSeenFeatures'
@@ -139,6 +140,8 @@ export function App(): React.ReactElement {
   const { state, openVault, closeVault, selectFeature, selectType, refresh } = useVault()
   const [showGit, setShowGit] = useState(false)
   const [managerOpen, setManagerOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [projMeta, setProjMeta] = useState<{ alias?: string; description?: string }>({})
   const [syncing, setSyncing] = useState(false)
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null)
   const [syncKey, setSyncKey] = useState(0)
@@ -160,6 +163,22 @@ export function App(): React.ReactElement {
     document.documentElement.classList.toggle('dark', theme === 'dark')
     localStorage.setItem('signoff.theme', theme)
   }, [theme])
+
+  // Project alias/description for the sidebar selector — reloaded whenever the
+  // vault changes or a sync/config-save bumps syncKey.
+  useEffect(() => {
+    if (!state?.vaultPath) return
+    let alive = true
+    window.signoff.vault
+      .readConfig(state.vaultPath)
+      .then((c) => {
+        if (alive) setProjMeta({ alias: c.alias, description: c.description })
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [state?.vaultPath, syncKey])
 
   useEffect(() => {
     localStorage.setItem('signoff.leftOpen', leftOpen ? '1' : '0')
@@ -279,10 +298,9 @@ export function App(): React.ReactElement {
             onOpenVault={openVault}
             onSwitchVault={closeVault}
             isNew={isNew}
-            theme={theme}
-            onSetTheme={setTheme}
-            autoSyncMs={autoSyncMs}
-            onSetAutoSync={setAutoSync}
+            onOpenSettings={() => setSettingsOpen(true)}
+            vaultAlias={projMeta.alias}
+            vaultDescription={projMeta.description}
           />
         )}
         <div className="flex-1 flex flex-col overflow-hidden min-w-0">
@@ -368,6 +386,23 @@ export function App(): React.ReactElement {
         open={managerOpen}
         onClose={() => setManagerOpen(false)}
         onChanged={refresh}
+      />
+      <SettingsModal
+        vaultPath={state.vaultPath}
+        vaultName={state.vaultName}
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onConfigChanged={() => {
+          refresh()
+          window.signoff.vault
+            .readConfig(state.vaultPath)
+            .then((c) => setProjMeta({ alias: c.alias, description: c.description }))
+            .catch(() => {})
+        }}
+        theme={theme}
+        onSetTheme={setTheme}
+        autoSyncMs={autoSyncMs}
+        onSetAutoSync={setAutoSync}
       />
     </div>
   )

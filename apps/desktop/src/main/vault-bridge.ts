@@ -4,6 +4,10 @@ import { randomUUID } from 'node:crypto'
 import { simpleGit } from 'simple-git'
 import {
   VaultManager,
+  readVaultConfig,
+  updateVaultConfig,
+  assertAdmin,
+  type VaultConfig,
   readApproval,
   writeApproval,
   stageAndCommit,
@@ -325,6 +329,9 @@ export async function createVault(
     workflows.plan.required_approvers = clean
     await writeVaultWorkflows(vaultDir, workflows)
   }
+  // The creator becomes the initial admin (resolved from the new repo's git identity).
+  const { email: creatorEmail } = await resolveVaultAuthor(vaultDir)
+  await updateConfigBridge(vaultDir, { admins: [creatorEmail] })
   await VaultManager.registerVault({
     name: manager.config.name,
     path: vaultDir,
@@ -616,9 +623,48 @@ export async function readVaultWorkflows(vaultPath: string): Promise<VaultWorkfl
 /** Write and commit the vault's workflows.json.
  *  Commits locally only (no transaction/push) — the next mutation's pull integrates this change. */
 export async function writeVaultWorkflows(vaultPath: string, workflows: VaultWorkflows): Promise<void> {
+  await assertVaultAdmin(vaultPath)
   await fs.writeFile(path.join(vaultPath, 'workflows.json'), JSON.stringify(workflows, null, 2) + '\n')
   const { name, email } = await resolveVaultAuthor(vaultPath)
   await stageAndCommit(vaultPath, ['workflows.json'], 'chore: update reviewers', email, name)
+}
+
+export async function readConfigBridge(vaultPath: string): Promise<VaultConfig> {
+  return readVaultConfig(vaultPath)
+}
+
+/** Resolve the current vault author and throw NotAdminError if not an admin. */
+export async function assertVaultAdmin(vaultPath: string): Promise<void> {
+  const cfg = await readVaultConfig(vaultPath)
+  const { email } = await resolveVaultAuthor(vaultPath)
+  assertAdmin(cfg, email)
+}
+
+/** Update config.json. Changing `admins` is admin-guarded; metadata is not. */
+export async function updateConfigBridge(
+  vaultPath: string,
+  patch: Partial<Pick<VaultConfig, 'name' | 'alias' | 'description' | 'admins'>>,
+): Promise<VaultConfig> {
+  if (patch.admins !== undefined) {
+    // Guard only when an admin list already exists (empty/absent = bootstrap allowed).
+    const current = await readVaultConfig(vaultPath)
+    const hasExistingAdmins = (current.admins ?? []).length > 0
+    if (hasExistingAdmins) await assertVaultAdmin(vaultPath)
+    // Last-admin invariant: once a vault has at least one admin, a patch must never
+    // drop the list to empty — that would permanently lock everyone out of admin-only
+    // actions (e.g. changing admins again, connecting a remote).
+    if (hasExistingAdmins && patch.admins.length === 0) {
+      throw new Error('Cannot remove the last admin')
+    }
+  }
+  const updated = await updateVaultConfig(vaultPath, patch)
+  const { name, email } = await resolveVaultAuthor(vaultPath)
+  await stageAndCommit(vaultPath, ['config.json'], 'chore: update project settings', email, name)
+  // Keep the recents registry name in sync when the canonical name changes.
+  if (patch.name) {
+    await VaultManager.registerVault({ name: updated.name, path: vaultPath, last_opened: new Date().toISOString() })
+  }
+  return updated
 }
 
 /** True when the approved document has changed since the approval was recorded. */
@@ -705,6 +751,7 @@ export async function connectRemote(
   vaultPath: string,
   url: string,
 ): Promise<{ ok: boolean; error?: string; errorKind?: GitErrorKind }> {
+  await assertVaultAdmin(vaultPath)
   try {
     await addRemote(vaultPath, url)
     await corePublishBranch(vaultPath)

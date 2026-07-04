@@ -17,6 +17,9 @@ beforeEach(() => {
   vi.mocked(window.signoff.vault.getRemote).mockResolvedValue(null)
   vi.mocked(window.signoff.vault.status).mockResolvedValue({ branch: 'main', tracking: null, ahead: 0, behind: 0 })
   vi.mocked(window.signoff.vault.author).mockResolvedValue({ name: 'Dev', email: 'dev@org.com' })
+  vi.mocked(window.signoff.vault.readConfig).mockResolvedValue({
+    name: 'project-alpha', alias: '', description: '', admins: [], created_at: '2026-01-01T00:00:00Z',
+  } as never)
   // defaults for the open-document path (ReviewPanel / DocumentPane mount)
   vi.mocked(window.signoff.project.readClaudeMd).mockResolvedValue(null)
   vi.mocked(window.signoff.document.isStale).mockResolvedValue(false)

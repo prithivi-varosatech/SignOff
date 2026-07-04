@@ -4,7 +4,6 @@ import { Logo } from './Logo.js'
 import { humanizeFeature } from '../lib/feature.js'
 import { CategorySwatch } from './CategorySwatch.js'
 import { DocTypeIcon } from './DocTypeIcon.js'
-import { AUTO_SYNC_OPTIONS } from '../hooks/useAutoSync'
 import {
   groupByCategory,
   groupByFolder,
@@ -32,11 +31,12 @@ interface Props {
   onSwitchVault?: () => void
   /** True for features that arrived since the vault was last seen and haven't been opened. */
   isNew?: (feature: string) => boolean
-  /** Appearance + auto-sync settings, shown in the header settings popover. */
-  theme: 'light' | 'dark'
-  onSetTheme: (t: 'light' | 'dark') => void
-  autoSyncMs: number
-  onSetAutoSync: (ms: number) => void
+  /** Opens the Settings modal (gear button in the header). */
+  onOpenSettings?: () => void
+  /** Preferred display name for the project selector — falls back to vaultName. */
+  vaultAlias?: string
+  /** Tooltip for the project selector — falls back to vaultName. */
+  vaultDescription?: string
 }
 
 /** Solid dot color for a status (used in filter chips + group headers). */
@@ -85,10 +85,9 @@ export function Sidebar({
   onOpenVault,
   onSwitchVault,
   isNew,
-  theme,
-  onSetTheme,
-  autoSyncMs,
-  onSetAutoSync,
+  onOpenSettings,
+  vaultAlias,
+  vaultDescription,
 }: Props): React.ReactElement {
   const [groupBy, setGroupBy] = useState<GroupBy>('status')
   const [query, setQuery] = useState('')
@@ -99,11 +98,6 @@ export function Sidebar({
   const [switcherOpen, setSwitcherOpen] = useState(false)
   const [recents, setRecents] = useState<VaultInfo[] | null>(null)
   const switcherRef = useRef<HTMLDivElement>(null)
-
-  // Settings popover (theme + auto-sync), anchored beside the project selector.
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const settingsRef = useRef<HTMLDivElement>(null)
-  const autoLabel = AUTO_SYNC_OPTIONS.find((o) => o.ms === autoSyncMs)?.label ?? 'Off'
 
   // Load the recent-projects list the first time the switcher is opened.
   useEffect(() => {
@@ -130,23 +124,6 @@ export function Sidebar({
       document.removeEventListener('keydown', onKey)
     }
   }, [switcherOpen])
-
-  // Close the settings popover on outside click or Escape.
-  useEffect(() => {
-    if (!settingsOpen) return
-    const onDown = (e: MouseEvent): void => {
-      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) setSettingsOpen(false)
-    }
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setSettingsOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [settingsOpen])
 
   // Up to five most-recent projects, current one first if present.
   const recentProjects = (recents ?? []).slice(0, 5)
@@ -321,8 +298,11 @@ export function Sidebar({
               <span className="block text-[10.5px] font-medium text-railfg/40 leading-none mb-1">
                 Project
               </span>
-              <span className="block font-semibold text-[13.5px] text-railfg/95 truncate leading-none" title={vaultName}>
-                {vaultName}
+              <span
+                className="block font-semibold text-[13.5px] text-railfg/95 truncate leading-none"
+                title={vaultDescription || vaultName}
+              >
+                {vaultAlias || vaultName}
               </span>
             </span>
             <svg
@@ -411,60 +391,18 @@ export function Sidebar({
             </svg>
           </button>
 
-          {/* Settings — appearance + auto-sync */}
-          <div ref={settingsRef} className="relative shrink-0">
-            <button
-              onClick={() => setSettingsOpen((o) => !o)}
-              title="Settings"
-              aria-label="Settings"
-              aria-haspopup="menu"
-              aria-expanded={settingsOpen}
-              className="w-9 h-full self-stretch grid place-items-center rounded-lg border border-railfg/[0.08] bg-railfg/[0.04] text-railfg/45 hover:text-railfg hover:bg-railfg/[0.07] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
-            >
-              <svg viewBox="0 0 16 16" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.3">
-                <circle cx="8" cy="8" r="2" />
-                <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M13 3l-1.4 1.4M4.4 11.6L3 13" strokeLinecap="round" />
-              </svg>
-            </button>
-
-            {settingsOpen && (
-              <div
-                role="menu"
-                className="absolute z-30 right-0 mt-1.5 w-56 rounded-xl border border-border bg-surface shadow-panel p-3 text-fg"
-              >
-                <p className="text-[11px] font-semibold text-muted">Theme</p>
-                <div className="mt-1.5 mb-3 flex gap-1 rounded-lg border border-border bg-app p-1">
-                  {(['light', 'dark'] as const).map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => onSetTheme(t)}
-                      className={`flex-1 capitalize rounded-md px-2 py-1 text-[12px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40 ${
-                        theme === t ? 'bg-surface text-iris-ink font-semibold shadow-sm' : 'text-muted hover:text-fg'
-                      }`}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[11px] font-semibold text-muted">Auto-sync with git</p>
-                <div className="mt-1.5 flex flex-col gap-0.5">
-                  {AUTO_SYNC_OPTIONS.map((o) => (
-                    <button
-                      key={o.ms}
-                      onClick={() => onSetAutoSync(o.ms)}
-                      className={`flex items-center gap-2 px-2 py-1 rounded-md text-[12px] text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40 ${
-                        o.ms === autoSyncMs ? 'bg-iris-soft text-iris-ink font-semibold' : 'text-fg/70 hover:bg-app'
-                      }`}
-                    >
-                      <span className="w-3 text-iris">{o.ms === autoSyncMs ? '✓' : ''}</span>
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[11px] text-faint mt-2">Currently: {autoLabel}</p>
-              </div>
-            )}
-          </div>
+          {/* Settings — opens the Settings modal (Project, Reviewers, Git, Appearance, Sync, Audit) */}
+          <button
+            onClick={() => onOpenSettings?.()}
+            title="Settings"
+            aria-label="Settings"
+            className="w-9 h-full self-stretch grid place-items-center rounded-lg border border-railfg/[0.08] bg-railfg/[0.04] text-railfg/45 hover:text-railfg hover:bg-railfg/[0.07] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
+          >
+            <svg viewBox="0 0 16 16" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.3">
+              <circle cx="8" cy="8" r="2" />
+              <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M13 3l-1.4 1.4M4.4 11.6L3 13" strokeLinecap="round" />
+            </svg>
+          </button>
         </div>
       </div>
 

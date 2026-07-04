@@ -38,6 +38,8 @@ const mockSignoff: SignoffAPI = {
     clone: vi.fn(),
     syncState: vi.fn().mockResolvedValue({ branch: 'main', hasRemote: false, hasUpstream: false, ahead: 0, behind: 0 }),
     connectClaude: vi.fn().mockResolvedValue({ settingsPath: '/p/.claude/settings.json' }),
+    readConfig: vi.fn(),
+    updateConfig: vi.fn(),
   },
   features: {
     list: vi.fn(),

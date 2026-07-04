@@ -59,9 +59,12 @@ export interface VaultWorkflows {
 
 export interface VaultConfig {
   name: string;
-  org?: string;         // optional, legacy; not used by the docs-as-vault flow
-  created_at: string;   // ISO 8601 UTC
-  doc_roots?: string[]; // dirs scanned for docs; default ["docs"]
+  alias?: string;        // display override shown in the UI
+  description?: string;  // freeform notes
+  admins?: string[];     // git emails allowed to edit critical config; empty/absent = unrestricted
+  org?: string;          // optional, legacy
+  created_at: string;    // ISO 8601 UTC
+  doc_roots?: string[];  // dirs scanned for docs; default ["docs"]
 }
 
 export interface VaultInfo {

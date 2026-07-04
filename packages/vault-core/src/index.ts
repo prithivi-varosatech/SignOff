@@ -104,6 +104,9 @@ export type { GitErrorKind, SyncState } from "./git.js";
 // VaultManager
 export { VaultManager, signoffHome } from "./vault.js";
 
+// Vault config read/update
+export { readVaultConfig, updateVaultConfig } from "./config.js";
+
 // Ticket
 export { normalizeTicket, type Ticket } from "./ticket.js";
 
@@ -119,3 +122,6 @@ export {
 
 // Git identity
 export { resolveGitIdentity } from "./identity.js";
+
+// Admin permissions
+export { isAdmin, assertAdmin, withAdminRemoved, NotAdminError } from "./admin.js";

@@ -134,6 +134,7 @@ export type IpcChannels =
   | 'vault:list' | 'vault:remove' | 'vault:create' | 'vault:open-existing' | 'vault:select-directory' | 'vault:sync' | 'vault:get-remote'
   | 'vault:log' | 'vault:status' | 'vault:push' | 'vault:publish-branch' | 'vault:author'
   | 'vault:connect-remote' | 'vault:clone' | 'vault:sync-state' | 'vault:connect-claude'
+  | 'vault:read-config' | 'vault:update-config'
   | 'features:list'
   | 'categories:list' | 'categories:upsert' | 'categories:remove'
   | 'feature:set-category' | 'feature:set-tags' | 'feature:set-tier' | 'feature:set-ticket'
@@ -166,6 +167,8 @@ export interface SignoffAPI {
     clone(url: string, destDir: string): Promise<VaultOpenResult>
     syncState(vaultPath: string): Promise<SyncState>
     connectClaude(vaultPath: string): Promise<{ settingsPath: string }>
+    readConfig(vaultPath: string): Promise<VaultConfig>
+    updateConfig(vaultPath: string, patch: Partial<Pick<VaultConfig, 'name' | 'alias' | 'description' | 'admins'>>): Promise<VaultConfig>
   }
   features: {
     list(vaultPath: string): Promise<FeatureEntry[]>

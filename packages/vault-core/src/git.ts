@@ -127,6 +127,13 @@ export async function initVaultRepo(vaultPath: string): Promise<void> {
   }
 }
 
+/**
+ * Stage `files` and commit. A no-op (returns the current HEAD sha without
+ * committing) when staging leaves nothing changed relative to HEAD — e.g. a
+ * caller re-saving identical content. "Nothing to commit" is never a real
+ * error for these flows; without this guard `git commit` throws and every
+ * caller would need its own before/after diff check.
+ */
 export async function stageAndCommit(
   vaultPath: string,
   files: string[],
@@ -136,6 +143,10 @@ export async function stageAndCommit(
 ): Promise<string> {
   const g = simpleGit(vaultPath);
   await g.add(files);
+  const staged = await g.diff(["--cached", "--name-only"]);
+  if (staged.trim().length === 0) {
+    return getHeadSha(vaultPath);
+  }
   await g.commit(message, undefined, {
     "--author": `${authorName} <${authorEmail}>`,
   });
