@@ -1,6 +1,6 @@
 {
   "name": "@signoff/superpowers-hook",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "SignOff PreToolUse hook — gates implementation behind vault approval",
   "type": "module",
   "main": "dist/cli.js",
@@ -22,7 +22,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@signoff/vault-core": "^0.2.1"
+    "@signoff/vault-core": "^0.3.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

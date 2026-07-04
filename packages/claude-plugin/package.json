@@ -1,6 +1,6 @@
 {
   "name": "@signoff/claude-plugin",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,5 +9,7 @@
   "devDependencies": {
     "vitest": "^3.2.4"
   },
-  "engines": { "node": ">=20.0.0" }
+  "engines": {
+    "node": ">=20.0.0"
+  }
 }

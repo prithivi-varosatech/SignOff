@@ -5,6 +5,37 @@ fixed version across all `@signoff/*` packages and the desktop app. Format based
 on [Keep a Changelog](https://keepachangelog.com/); versioning is pre-1.0 semver
 (minor = features, patch = fixes).
 
+## [0.3.0] — 2026-07-04
+
+Feature release focused on the reviewer app and project setup. All changes are
+additive and backward-compatible with 0.2.x vaults.
+
+### Added
+- **Project Settings modal**: a single place to edit project details, reviewers,
+  git remote, appearance, and sync — with admin permissions and a first-time setup
+  wizard (Project → Reviewers → Remote). (#56)
+- **Per-document-type approvers**: the setup wizard can now assign separate approver
+  lists for spec, plan, and ADR documents, not just one shared list. Also fixes a
+  latent bug where ADR approvers were never written on vault creation. (#58)
+- **Native application menu**: a standard OS menu bar with vault-aware enablement
+  (menu items enable and disable based on whether a vault is open). (#59)
+- **Feature rename**: rename a feature from the reviewer app (click-to-edit title).
+  The rename moves the manifest entry, approval records (with history and preserved
+  status), comments, and the active-feature pointer as one crash-safe vault commit,
+  using copy-then-delete ordering that never leaves the vault in a corrupt state. (#60)
+- **Adjustable content font size**: A−/A+ controls in the document toolbar plus
+  ⌘=/⌘−/⌘0 shortcuts, scaling only the document content and persisting across
+  sessions. (#60)
+
+### Changed
+- **Reviewer app polish**: the Settings button uses a proper gear icon aligned with
+  its neighbor, and the sidebar toggle moved from the bottom status bar to the top of
+  the content area (document header and empty state). (#60)
+
+### Fixed
+- Resolved a batch of full-codebase review findings (#42–#53) via TDD. (#55)
+- De-flaked the StatusBar source-control test. (#40)
+
 ## [0.2.1] — 2026-07-03
 
 Governance, observability, and release-engineering release. All changes are
