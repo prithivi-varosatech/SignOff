@@ -73,11 +73,7 @@ describe('App: manual sync refreshes the feature list (#issue1)', () => {
     await waitFor(() => expect(screen.getByText('Audit Log')).toBeInTheDocument())
   })
 
-  // TODO(#64): flaky on CI only (Linux/Node 20) — a timing race in useSeenFeatures
-  // between the seed/reconcile effects and markSeen leaves the "New" badge set.
-  // Passes reliably locally. Quarantined to unblock the 0.3.0 release; re-enable
-  // once the hook race is fixed. https://github.com/adhiraj4ai/signoff/issues/64
-  it.skip('flags a synced-in feature as "New" and clears the flag once it is opened (#issue2)', async () => {
+  it('flags a synced-in feature as "New" and clears the flag once it is opened (#issue2)', async () => {
     vi.mocked(window.signoff.features.list).mockResolvedValueOnce([userAuth])
     vi.mocked(window.signoff.document.read).mockResolvedValue('# Audit Log Spec')
     vi.mocked(window.signoff.document.getApproval).mockResolvedValue(null)

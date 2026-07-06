@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+/** Seen-set paired with the vault it belongs to, so the "which vault am I
+ *  seeded for" guard and the set itself always come from ONE state snapshot.
+ *  A separate ref would update synchronously while the set updates on the next
+ *  render, opening a window where baseline features briefly read as "New". */
+interface SeenState {
+  vault: string
+  set: Set<string>
+}
+
 /**
  * Tracks which features the reviewer has already opened, so freshly-arrived
  * ones can be flagged "New" in the sidebar until opened.
@@ -14,34 +23,34 @@ export function useSeenFeatures(
   vaultPath: string | null,
   featureNames: string[]
 ): { isNew: (name: string) => boolean; markSeen: (name: string) => void } {
-  const [seen, setSeen] = useState<Set<string>>(new Set())
-  // The vault whose baseline `seen` reflects — guards isNew() from reporting
-  // against a stale set during the render before the load effect runs.
-  const seededFor = useRef<string | null>(null)
-  // True when `seen` was loaded from a persisted baseline (a vault the reviewer
-  // has opened before), as opposed to a fresh seed written this session. Only a
+  // null until the current vault has been seeded. `seen.vault` records which
+  // vault the set belongs to; both move together in one state value, so isNew
+  // never observes a half-seeded state (a ref that flips synchronously while
+  // the set lands a render later flashed baseline features as "New").
+  const [seen, setSeen] = useState<SeenState | null>(null)
+  // True when the current vault's seen-set was loaded from a persisted baseline
+  // (a vault opened before), as opposed to a fresh seed this session. Only a
   // previously-persisted vault reconciles later-arriving features into its
-  // baseline; a brand-new vault treats them as genuinely New. (#53.2)
+  // baseline; a brand-new vault treats them as genuinely New. Read only inside
+  // the reconcile effect (never in isNew), so its ref timing can't flash a
+  // badge. (#53.2)
   const loadedFromStore = useRef(false)
-  // Latest feature names, read inside the load effect without making it a dep
+  // Latest feature names, read inside the seed effect without making it a dep
   // (the baseline is the snapshot at first open, not every list change).
   const namesRef = useRef(featureNames)
   namesRef.current = featureNames
 
   useEffect(() => {
     if (!vaultPath) {
-      setSeen(new Set())
-      seededFor.current = null
+      setSeen(null)
       loadedFromStore.current = false
       return
     }
-    reconciledFor.current = null
     const key = storageKey(vaultPath)
     const raw = window.localStorage.getItem(key)
     if (raw) {
       try {
-        setSeen(new Set(JSON.parse(raw) as string[]))
-        seededFor.current = vaultPath
+        setSeen({ vault: vaultPath, set: new Set(JSON.parse(raw) as string[]) })
         loadedFromStore.current = true
         return
       } catch {
@@ -50,8 +59,7 @@ export function useSeenFeatures(
     }
     const baseline = new Set(namesRef.current)
     window.localStorage.setItem(key, JSON.stringify([...baseline]))
-    setSeen(baseline)
-    seededFor.current = vaultPath
+    setSeen({ vault: vaultPath, set: baseline })
     loadedFromStore.current = false
   }, [vaultPath])
 
@@ -60,24 +68,21 @@ export function useSeenFeatures(
   // in an earlier session can surface AFTER this session's load. They were
   // absent from the persisted set only because that set predates them in the
   // list, not because they are new — folding them in stops the sticky "New"
-  // flag. This runs ONLY for a vault whose baseline was loaded from the store
-  // (a vault opened before): a brand-new vault keeps its fresh seed so genuinely
+  // flag. This runs ONLY for a vault whose baseline was loaded from the store (a
+  // vault opened before): a brand-new vault keeps its fresh seed so genuinely
   // new features it has never listed still read as New. Because everything an
   // already-seen vault surfaces has been seen before, we absorb the whole
   // current list into the baseline. (#53.2)
-  const reconciledFor = useRef<string | null>(null)
   useEffect(() => {
-    if (!vaultPath || seededFor.current !== vaultPath) return
-    if (!loadedFromStore.current) return
-    if (reconciledFor.current === vaultPath && featureNames.length === 0) return
+    if (!vaultPath || !loadedFromStore.current) return
     setSeen((prev) => {
-      const missing = featureNames.filter((n) => !prev.has(n))
+      if (!prev || prev.vault !== vaultPath) return prev
+      const missing = featureNames.filter((n) => !prev.set.has(n))
       if (missing.length === 0) return prev
-      reconciledFor.current = vaultPath
-      const next = new Set(prev)
+      const next = new Set(prev.set)
       for (const n of missing) next.add(n)
       window.localStorage.setItem(storageKey(vaultPath), JSON.stringify([...next]))
-      return next
+      return { vault: vaultPath, set: next }
     })
   }, [vaultPath, featureNames])
 
@@ -85,17 +90,17 @@ export function useSeenFeatures(
     (name: string) => {
       if (!vaultPath) return
       setSeen((prev) => {
-        if (prev.has(name)) return prev
-        const next = new Set(prev).add(name)
+        if (!prev || prev.vault !== vaultPath || prev.set.has(name)) return prev
+        const next = new Set(prev.set).add(name)
         window.localStorage.setItem(storageKey(vaultPath), JSON.stringify([...next]))
-        return next
+        return { vault: vaultPath, set: next }
       })
     },
     [vaultPath]
   )
 
   const isNew = useCallback(
-    (name: string) => seededFor.current === vaultPath && vaultPath !== null && !seen.has(name),
+    (name: string) => seen !== null && seen.vault === vaultPath && !seen.set.has(name),
     [seen, vaultPath]
   )
 
