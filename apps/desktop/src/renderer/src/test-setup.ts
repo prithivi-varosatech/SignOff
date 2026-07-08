@@ -64,6 +64,9 @@ const mockSignoff: SignoffAPI = {
   audit: {
     read: vi.fn().mockResolvedValue([]),
   },
+  queue: {
+    getAggregate: vi.fn(),
+  },
   review: {
     action: vi.fn(),
   },

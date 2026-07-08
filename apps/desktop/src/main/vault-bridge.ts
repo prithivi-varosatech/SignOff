@@ -55,6 +55,8 @@ import {
   classifyGitError,
   auditRelPaths,
   readAuditEntries,
+  getPersonalQueue,
+  getVaultActivityTally,
   type AuditEntry,
   type VaultInfo,
   type VaultWorkflows,
@@ -68,8 +70,10 @@ import {
   type Category,
   type CheckApprovalResult,
   type Ticket,
+  type QueueItem,
+  type ActivityTally,
 } from '@signoff/vault-core'
-import type { FeatureEntry, GitCommit, GitStatus, ReviewResult, VaultOpenResult, PerTypeApprovers } from '../shared/ipc-types.js'
+import type { FeatureEntry, GitCommit, GitStatus, ReviewResult, VaultOpenResult, PerTypeApprovers, AggregatedQueueItem, QueueAggregate } from '../shared/ipc-types.js'
 
 /** True when a remote is configured AND the branch tracks it. */
 async function isOnline(vaultPath: string): Promise<boolean> {
@@ -822,4 +826,66 @@ export async function cloneVault(url: string, destDir: string): Promise<VaultOpe
 /** Return the current sync state for a vault. */
 export async function getSyncStateBridge(vaultPath: string): Promise<SyncState> {
   return getSyncState(vaultPath)
+}
+
+/**
+ * Combines the personal queue and team activity tally across every vault in
+ * the local registry. Identity is resolved per vault (not globally) via the
+ * same git-config lookup `vault:author` already uses, so a person with
+ * different git emails per repo gets correctly-attributed results per vault.
+ * A vault whose directory is no longer reachable (deleted, unmounted) is
+ * skipped and named in `unreachableVaults` rather than failing the aggregate.
+ */
+export async function getQueueAggregate(): Promise<QueueAggregate> {
+  const vaults = await listVaults()
+  const reviewQueue: AggregatedQueueItem[] = []
+  const mySubmissions: AggregatedQueueItem[] = []
+  const activityByEmail = new Map<string, ActivityTally>()
+  const unreachableVaults: string[] = []
+
+  for (const vault of vaults) {
+    let email: string
+    try {
+      email = (await getVaultAuthor(vault.path)).email
+    } catch {
+      unreachableVaults.push(vault.name)
+      continue
+    }
+
+    let personal: { reviewQueue: QueueItem[]; mySubmissions: QueueItem[] }
+    let tally: ActivityTally[]
+    try {
+      ;[personal, tally] = await Promise.all([
+        getPersonalQueue(vault.path, email),
+        getVaultActivityTally(vault.path),
+      ])
+    } catch {
+      unreachableVaults.push(vault.name)
+      continue
+    }
+
+    for (const item of personal.reviewQueue) {
+      reviewQueue.push({ ...item, vaultPath: vault.path, vaultName: vault.name })
+    }
+    for (const item of personal.mySubmissions) {
+      mySubmissions.push({ ...item, vaultPath: vault.path, vaultName: vault.name })
+    }
+    for (const t of tally) {
+      const existing = activityByEmail.get(t.email) ?? { email: t.email, approved: 0, changes_requested: 0, submitted: 0 }
+      activityByEmail.set(t.email, {
+        email: t.email,
+        approved: existing.approved + t.approved,
+        changes_requested: existing.changes_requested + t.changes_requested,
+        submitted: existing.submitted + t.submitted,
+      })
+    }
+  }
+
+  const totalActions = (t: ActivityTally) => t.approved + t.changes_requested + t.submitted
+  const activity = [...activityByEmail.values()].sort((a, b) => {
+    const diff = totalActions(b) - totalActions(a)
+    return diff !== 0 ? diff : a.email.localeCompare(b.email)
+  })
+
+  return { reviewQueue, mySubmissions, activity, unreachableVaults }
 }

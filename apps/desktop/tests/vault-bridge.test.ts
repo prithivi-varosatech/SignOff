@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import { simpleGit } from 'simple-git'
-import { VaultManager } from '@signoff/vault-core'
+import { VaultManager, readApproval, writeApproval } from '@signoff/vault-core'
 import {
   listVaults,
   createVault,
@@ -31,6 +31,7 @@ import {
   removeCategoryBridge,
   setFeatureCategoryBridge,
   setFeatureTagsBridge,
+  getQueueAggregate,
 } from '../src/main/vault-bridge.js'
 
 let tmpDir: string
@@ -661,5 +662,57 @@ describe('transact network-degrade and divergent-conflict', () => {
     const result = await reviewAction(vaultPath, 'div-feature', 'spec', 'approve')
     expect(result.conflict).toBe(true)
     expect(result.pushed).toBe(false)
+  })
+})
+
+describe('getQueueAggregate', () => {
+  it('merges reviewQueue and mySubmissions across vaults for the same resolved identity', async () => {
+    // beforeEach creates vault1 via VaultManager.create directly, which does NOT
+    // auto-register it (only the createVault bridge wrapper does) — register it
+    // explicitly so getQueueAggregate's listVaults() call picks it up.
+    await VaultManager.registerVault({ name: 'test-project', path: vaultPath, last_opened: new Date(0).toISOString() })
+
+    // Vault 1 (identity dev@org.com): dev@org.com is the required approver;
+    // someone else submits, so it lands in dev's reviewQueue.
+    const wf1 = await readVaultWorkflows(vaultPath)
+    wf1.spec.required_approvers = ['dev@org.com']
+    await writeVaultWorkflows(vaultPath, wf1)
+    await seedDoc('auth', 'spec')
+    // seedDoc always submits as dev@org.com — resubmit as someone else so
+    // dev@org.com is the reviewer here, not the submitter.
+    const authRecord = await readApproval(vaultPath, 'auth', 'spec')
+    await writeApproval(vaultPath, { ...authRecord!, history: [{ ...authRecord!.history[0], by: 'other-dev@org.com' }] })
+
+    // Vault 2: separate project, same identity (dev@org.com), dev@org.com submits here.
+    const projectRoot2 = path.join(tmpDir, 'project-two')
+    await fs.mkdir(projectRoot2, { recursive: true })
+    const created2 = await createVault(projectRoot2, 'project-two')
+    await simpleGit(created2.path).addConfig('user.email', 'dev@org.com')
+    await simpleGit(created2.path).addConfig('user.name', 'Dev')
+    await fs.mkdir(path.join(projectRoot2, 'docs'), { recursive: true })
+    await fs.writeFile(path.join(projectRoot2, 'docs', 'billing.md'), '# Billing\n')
+    const vault2 = await VaultManager.open(created2.path)
+    await vault2.submitForReview('billing', 'spec', 'docs/billing.md', 'dev@org.com', 'Dev')
+
+    const result = await getQueueAggregate()
+
+    expect(result.reviewQueue.some((i) => i.feature === 'auth' && i.vaultName === 'test-project')).toBe(true)
+    expect(result.mySubmissions.some((i) => i.feature === 'billing' && i.vaultName === 'project-two')).toBe(true)
+    const dev = result.activity.find((t) => t.email === 'dev@org.com')
+    const other = result.activity.find((t) => t.email === 'other-dev@org.com')
+    expect(dev?.submitted).toBeGreaterThanOrEqual(1)
+    expect(other?.submitted).toBeGreaterThanOrEqual(1)
+    expect(result.unreachableVaults).toEqual([])
+  })
+
+  it('reports an unreachable vault by name instead of throwing', async () => {
+    await VaultManager.registerVault({
+      name: 'ghost',
+      path: path.join(tmpDir, 'deleted-project', '.signoff'),
+      last_opened: new Date(0).toISOString(),
+    })
+
+    const result = await getQueueAggregate()
+    expect(result.unreachableVaults).toContain('ghost')
   })
 })

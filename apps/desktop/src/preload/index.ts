@@ -59,6 +59,9 @@ const api: SignoffAPI = {
   audit: {
     read: (vaultPath, feature) => ipcRenderer.invoke('audit:read', { vaultPath, feature }),
   },
+  queue: {
+    getAggregate: () => ipcRenderer.invoke('queue:get-aggregate'),
+  },
   review: {
     action: (vaultPath, feature, type, action, message) =>
       ipcRenderer.invoke('review:action', { vaultPath, feature, type, action, message }),

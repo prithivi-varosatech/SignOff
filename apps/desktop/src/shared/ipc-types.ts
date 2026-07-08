@@ -19,6 +19,8 @@ import type {
   Tier,
   Ticket,
   CheckApprovalResult,
+  QueueItem,
+  ActivityTally,
 } from '@signoff/vault-core'
 
 export type {
@@ -42,6 +44,8 @@ export type {
   Tier,
   Ticket,
   CheckApprovalResult,
+  QueueItem,
+  ActivityTally,
 }
 
 // Value re-exports (runtime helpers shared by main + renderer). Imported from the
@@ -101,6 +105,18 @@ export interface PerTypeApprovers {
   spec: string[]
   plan: string[]
   adr: string[]
+}
+
+export interface AggregatedQueueItem extends QueueItem {
+  vaultPath: string
+  vaultName: string
+}
+
+export interface QueueAggregate {
+  reviewQueue: AggregatedQueueItem[]
+  mySubmissions: AggregatedQueueItem[]
+  activity: ActivityTally[]
+  unreachableVaults: string[]
 }
 
 /** Result of creating/opening a vault: the vault's display name and the
@@ -216,6 +232,9 @@ export interface SignoffAPI {
   }
   audit: {
     read(vaultPath: string, feature?: string): Promise<AuditLogEntry[]>
+  }
+  queue: {
+    getAggregate(): Promise<QueueAggregate>
   }
   review: {
     action(vaultPath: string, feature: string, type: DocumentType, action: ReviewAction, message?: string | null): Promise<ReviewResult>
