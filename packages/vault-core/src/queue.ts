@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import type { ApprovalAction, ApprovalRecord, DocumentType, QueueItem } from "./types.js";
+import type { ApprovalAction, ApprovalRecord, DocumentType, QueueItem, ActivityTally } from "./types.js";
 import { listFeatureNames } from "./layout.js";
 import { readApproval, getApprovalStatus } from "./approval.js";
 import { readWorkflows, getWorkflowForType } from "./workflow.js";
@@ -107,4 +107,36 @@ export async function getPersonalQueue(
   }
 
   return { reviewQueue, mySubmissions };
+}
+
+function totalActions(t: ActivityTally): number {
+  return t.approved + t.changes_requested + t.submitted;
+}
+
+export async function getVaultActivityTally(vaultPath: string): Promise<ActivityTally[]> {
+  const features = await listFeatureNames(vaultPath);
+  const tallies = new Map<string, ActivityTally>();
+
+  const bump = (email: string, key: "approved" | "changes_requested" | "submitted") => {
+    const t = tallies.get(email) ?? { email, approved: 0, changes_requested: 0, submitted: 0 };
+    t[key] += 1;
+    tallies.set(email, t);
+  };
+
+  for (const feature of features) {
+    for (const type of DOC_TYPES) {
+      const record = await readApproval(vaultPath, feature, type);
+      if (!record) continue;
+      for (const entry of record.history) {
+        if (entry.action === "approved") bump(entry.by, "approved");
+        else if (entry.action === "requested_changes") bump(entry.by, "changes_requested");
+        else if (entry.action === "submitted" || entry.action === "resubmitted") bump(entry.by, "submitted");
+      }
+    }
+  }
+
+  return [...tallies.values()].sort((a, b) => {
+    const diff = totalActions(b) - totalActions(a);
+    return diff !== 0 ? diff : a.email.localeCompare(b.email);
+  });
 }

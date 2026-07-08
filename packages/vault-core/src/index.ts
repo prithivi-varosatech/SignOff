@@ -123,9 +123,9 @@ export {
   auditDirPath, auditRelPathFor, actorSlug,
 } from "./audit.js";
 
-// Personal queue (dashboard)
-export type { QueueItem } from "./types.js";
-export { getPersonalQueue } from "./queue.js";
+// Personal queue & team activity (dashboard)
+export type { QueueItem, ActivityTally } from "./types.js";
+export { getPersonalQueue, getVaultActivityTally } from "./queue.js";
 
 // Git identity
 export { resolveGitIdentity } from "./identity.js";

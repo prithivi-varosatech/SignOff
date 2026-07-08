@@ -4,7 +4,7 @@ import path from "node:path";
 import os from "node:os";
 import {
   VaultManager, readApproval, writeApproval, applyReviewerAction, deriveStatus,
-  readWorkflows, writeWorkflows, hashContent, getPersonalQueue,
+  readWorkflows, writeWorkflows, hashContent, getPersonalQueue, getVaultActivityTally,
 } from "../src/index.js";
 
 let tmp: string, projectRoot: string, vaultPath: string;
@@ -165,5 +165,40 @@ describe("getPersonalQueue", () => {
     ;({ reviewQueue } = await getPersonalQueue(vaultPath, "reviewer@o.c"));
     expect(reviewQueue).toHaveLength(1);
     expect(reviewQueue[0].status).toBe("in_review");
+  });
+});
+
+describe("getVaultActivityTally", () => {
+  it("tallies submissions, approvals, and change requests per actor", async () => {
+    await setRequiredApprovers("spec", ["reviewer@o.c"]);
+    const v = await VaultManager.open(vaultPath);
+    await v.submitForReview("auth", "spec", "docs/a.md", "dev@o.c", "Dev");
+
+    const hash = hashContent(await fs.readFile(path.join(projectRoot, "docs", "a.md")));
+    let rec = (await readApproval(vaultPath, "auth", "spec"))!;
+    rec = applyReviewerAction(rec, "reviewer@o.c", "start_review", "t1");
+    rec = applyReviewerAction(rec, "reviewer@o.c", "approve", "t2", hash);
+    rec.status = deriveStatus(rec, ["reviewer@o.c"], hash);
+    await writeApproval(vaultPath, rec);
+
+    const tally = await getVaultActivityTally(vaultPath);
+    expect(tally).toEqual([
+      { email: "dev@o.c", approved: 0, changes_requested: 0, submitted: 1 },
+      { email: "reviewer@o.c", approved: 1, changes_requested: 0, submitted: 0 },
+    ]);
+  });
+
+  it("breaks ties by email alphabetically for a deterministic order", async () => {
+    const v = await VaultManager.open(vaultPath);
+    await v.submitForReview("auth", "spec", "docs/a.md", "zed@o.c", "Zed");
+    await v.submitForReview("billing", "spec", "docs/a.md", "amy@o.c", "Amy");
+
+    const tally = await getVaultActivityTally(vaultPath);
+    expect(tally.map((t) => t.email)).toEqual(["amy@o.c", "zed@o.c"]);
+  });
+
+  it("returns an empty array for a vault with no submissions", async () => {
+    const tally = await getVaultActivityTally(vaultPath);
+    expect(tally).toEqual([]);
   });
 });

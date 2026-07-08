@@ -101,3 +101,10 @@ export interface QueueItem {
   first_reviewed_at: string | null;
   last_activity_at: string | null;
 }
+
+export interface ActivityTally {
+  email: string;
+  approved: number;
+  changes_requested: number;
+  submitted: number;
+}
