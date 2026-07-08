@@ -64,4 +64,10 @@ describe('MyQueueView', () => {
     render(<MyQueueView onOpenDocument={() => {}} />)
     await waitFor(() => screen.getByText(/gamma/))
   })
+
+  it('shows an error message when getAggregate rejects', async () => {
+    vi.mocked(window.signoff.queue.getAggregate).mockRejectedValue(new Error('network error'))
+    render(<MyQueueView onOpenDocument={() => {}} />)
+    await waitFor(() => screen.getByText('Could not load your queue.'))
+  })
 })
