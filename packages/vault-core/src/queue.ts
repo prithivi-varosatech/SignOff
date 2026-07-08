@@ -70,9 +70,9 @@ export async function getPersonalQueue(
   try {
     const workflows = await readWorkflows(vaultPath);
     requiredByType = {
-      spec: getWorkflowForType(workflows, "spec").required_approvers,
-      plan: getWorkflowForType(workflows, "plan").required_approvers,
-      adr: getWorkflowForType(workflows, "adr").required_approvers,
+      spec: getWorkflowForType(workflows, "spec").required_approvers ?? [],
+      plan: getWorkflowForType(workflows, "plan").required_approvers ?? [],
+      adr: getWorkflowForType(workflows, "adr").required_approvers ?? [],
     };
   } catch {
     requiredByType = { spec: [], plan: [], adr: [] };

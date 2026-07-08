@@ -83,7 +83,7 @@ export async function getApprovalStatus(
   let requireDiagram = false;
   try {
     const wf = getWorkflowForType(await readWorkflows(vaultPath), type);
-    required = wf.required_approvers;
+    required = wf.required_approvers ?? [];
     mode = wf.approval_mode;
     minApprovals = wf.min_approvals ?? 1;
     requireDiagram = wf.require_diagram === true;

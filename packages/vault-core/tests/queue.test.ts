@@ -139,6 +139,24 @@ describe("getPersonalQueue", () => {
     expect(mySubmissions).toEqual([]);
   });
 
+  it("fails closed when a workflow type is missing required_approvers field, without throwing", async () => {
+    const v = await VaultManager.open(vaultPath);
+    // Overwrite workflows.json with a malformed config: spec type missing required_approvers
+    const malformedWorkflows = {
+      spec: { min_approvals: 1 },
+      plan: { required_approvers: [], min_approvals: 1 },
+      adr: { required_approvers: [], min_approvals: 1 },
+    };
+    await writeWorkflows(vaultPath, malformedWorkflows as any);
+
+    await v.submitForReview("auth", "spec", "docs/a.md", "dev@o.c", "Dev");
+
+    // Should not throw, should return empty queues since required_approvers defaults to []
+    const { reviewQueue, mySubmissions } = await getPersonalQueue(vaultPath, "reviewer@o.c");
+    expect(reviewQueue).toEqual([]);
+    expect(mySubmissions).toEqual([]);
+  });
+
   it("returns a doc to the rejecting reviewer's queue once resubmitted with new content", async () => {
     await setRequiredApprovers("spec", ["reviewer@o.c"]);
     const v = await VaultManager.open(vaultPath);
