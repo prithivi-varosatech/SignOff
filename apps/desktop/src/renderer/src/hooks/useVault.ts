@@ -24,6 +24,7 @@ export interface UseVaultReturn {
   closeVault: () => void
   selectFeature: (feature: string) => void
   selectType: (type: DocumentType) => void
+  clearSelection: () => void
   refresh: () => Promise<void>
 }
 
@@ -63,6 +64,10 @@ export function useVault(): UseVaultReturn {
     setState((prev) => (prev && prev.active ? { ...prev, active: { ...prev.active, type } } : prev))
   }, [])
 
+  const clearSelection = useCallback(() => {
+    setState((prev) => (prev ? { ...prev, active: null } : prev))
+  }, [])
+
   const refresh = useCallback(async () => {
     if (!vaultPathRef.current) return
     const [features, categories] = await Promise.all([
@@ -72,5 +77,5 @@ export function useVault(): UseVaultReturn {
     setState((prev) => (prev ? { ...prev, features, categories } : prev))
   }, [])
 
-  return { state, openVault, closeVault, selectFeature, selectType, refresh }
+  return { state, openVault, closeVault, selectFeature, selectType, clearSelection, refresh }
 }

@@ -37,6 +37,10 @@ interface Props {
   vaultAlias?: string
   /** Tooltip for the project selector — falls back to vaultName. */
   vaultDescription?: string
+  /** Opens the cross-vault "My Queue" dashboard (replaces the feature view). */
+  onOpenQueue?: () => void
+  /** True when My Queue is the active view, for nav highlighting. */
+  queueActive?: boolean
 }
 
 /** Solid dot color for a status (used in filter chips + group headers). */
@@ -88,6 +92,8 @@ export function Sidebar({
   onOpenSettings,
   vaultAlias,
   vaultDescription,
+  onOpenQueue,
+  queueActive,
 }: Props): React.ReactElement {
   const [groupBy, setGroupBy] = useState<GroupBy>('status')
   const [query, setQuery] = useState('')
@@ -409,6 +415,19 @@ export function Sidebar({
             </svg>
           </button>
         </div>
+      </div>
+
+      <div className="px-4 pt-3">
+        <button
+          onClick={() => onOpenQueue?.()}
+          aria-pressed={queueActive}
+          className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${
+            queueActive ? 'bg-iris-soft text-iris-ink' : 'text-fg/70 hover:bg-app'
+          }`}
+        >
+          <span aria-hidden="true">🗂️</span>
+          My Queue
+        </button>
       </div>
 
       {features.length > 0 && (

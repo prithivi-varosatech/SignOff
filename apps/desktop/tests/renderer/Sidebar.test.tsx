@@ -221,6 +221,15 @@ describe('Sidebar', () => {
     expect(onSelect).toHaveBeenCalledWith('user-auth', 'spec')
   })
 
+  it('calls onOpenQueue when the My Queue nav button is clicked', () => {
+    const onOpenQueue = vi.fn()
+    render(
+      <Sidebar vaultName="vault" features={features} selected={null} onSelect={() => {}} onSync={() => {}} onOpenQueue={onOpenQueue} />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /my queue/i }))
+    expect(onOpenQueue).toHaveBeenCalled()
+  })
+
   it('marks features reported as new with a "New" indicator and leaves others unmarked', () => {
     render(
       <Sidebar

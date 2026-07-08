@@ -8,6 +8,7 @@ import { PanelIcon } from './components/PanelIcon'
 import { GitPanel } from './components/GitPanel'
 import { CategoryManager } from './components/CategoryManager'
 import { SettingsModal } from './components/SettingsModal'
+import { MyQueueView } from './components/MyQueueView.js'
 import { useVault } from './hooks/useVault'
 import { useAutoSync } from './hooks/useAutoSync'
 import { useSeenFeatures } from './hooks/useSeenFeatures'
@@ -150,7 +151,7 @@ export function SelectedDocument({
 }
 
 export function App(): React.ReactElement {
-  const { state, openVault, closeVault, selectFeature, selectType, refresh } = useVault()
+  const { state, openVault, closeVault, selectFeature, selectType, clearSelection, refresh } = useVault()
   const [showGit, setShowGit] = useState(false)
   const [managerOpen, setManagerOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -212,6 +213,16 @@ export function App(): React.ReactElement {
       if (type) selectType(type)
     },
     [markSeen, selectFeature, selectType]
+  )
+
+  const openQueueDocument = useCallback(
+    async (targetVaultPath: string, targetVaultName: string, feature: string, type: DocumentType) => {
+      if (targetVaultPath !== vaultPath) {
+        await openVault(targetVaultPath, targetVaultName)
+      }
+      onSelectFeature(feature, type)
+    },
+    [vaultPath, openVault, onSelectFeature]
   )
 
   // Single in-flight guard: syncNow, the auto-sync tick, and any other sync
@@ -381,29 +392,23 @@ export function App(): React.ReactElement {
             onOpenSettings={() => setSettingsOpen(true)}
             vaultAlias={projMeta.alias}
             vaultDescription={projMeta.description}
+            onOpenQueue={clearSelection}
+            queueActive={!active}
           />
         )}
         <div className="flex-1 flex flex-col overflow-hidden min-w-0">
           {!active ? (
-            <div className="relative flex-1 grid place-items-center px-8">
+            <div className="relative flex-1 flex flex-col overflow-hidden">
               <button
                 onClick={() => setLeftOpen((o) => !o)}
                 title={leftOpen ? 'Hide sidebar' : 'Show sidebar'}
                 aria-label={leftOpen ? 'Hide sidebar' : 'Show sidebar'}
                 aria-pressed={leftOpen}
-                className="absolute top-2 left-2 grid place-items-center w-7 h-7 rounded-md text-muted hover:text-iris-ink hover:bg-iris-soft transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
+                className="absolute top-2 left-2 z-10 grid place-items-center w-7 h-7 rounded-md text-muted hover:text-iris-ink hover:bg-iris-soft transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/40"
               >
                 <PanelIcon side="left" filled={leftOpen} />
               </button>
-              <div className="text-center max-w-sm">
-                <div className="mx-auto w-11 h-11 grid place-items-center rounded-xl bg-surface border border-border shadow-panel text-xl">
-                  📄
-                </div>
-                <h2 className="mt-4 text-[15px] font-semibold text-fg">Pick a feature to review</h2>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-fg/50">
-                  Choose a feature from the sidebar to open its spec and plan, then approve or request changes.
-                </p>
-              </div>
+              <MyQueueView onOpenDocument={openQueueDocument} />
             </div>
           ) : activeEntry ? (
             <SelectedDocument
