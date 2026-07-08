@@ -65,8 +65,18 @@ export function deriveStatus(
   const approvedFresh = (s: { status: ReviewerStatus; content_hash?: string }) =>
     s.status === "approved" && (!currentHash || s.content_hash === currentHash);
 
-  // changes requested by any required reviewer wins
-  if (requiredApprovers !== null && requiredApprovers.some((e) => reviewers[e]?.status === "changes_requested")) {
+  // changes requested by any required reviewer wins, unless the document was
+  // resubmitted with new content since — an explicit content_hash mismatch is
+  // positive proof the rejection is stale. Missing hash data on either side
+  // means we cannot prove staleness, so it still blocks (fail closed, same
+  // direction as approvedFresh but inverted: unknown data keeps code gated).
+  const changesRequestedStale = (s: { content_hash?: string }) =>
+    s.content_hash != null && currentHash != null && s.content_hash !== currentHash;
+
+  if (
+    requiredApprovers !== null &&
+    requiredApprovers.some((e) => reviewers[e]?.status === "changes_requested" && !changesRequestedStale(reviewers[e]))
+  ) {
     return "rejected";
   }
 

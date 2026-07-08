@@ -1,7 +1,9 @@
+import fs from "node:fs/promises";
 import type { ApprovalAction, ApprovalRecord, DocumentType, QueueItem } from "./types.js";
 import { listFeatureNames } from "./layout.js";
 import { readApproval, getApprovalStatus } from "./approval.js";
 import { readWorkflows, getWorkflowForType } from "./workflow.js";
+import { readManifest, resolveDocPath, hashContent } from "./manifest.js";
 
 const DOC_TYPES: DocumentType[] = ["spec", "plan", "adr"];
 
@@ -16,6 +18,17 @@ function lastActivityAt(record: ApprovalRecord): string | null {
 function lastSubmitter(record: ApprovalRecord): string | null {
   const subs = record.history.filter((e) => e.action === "submitted" || e.action === "resubmitted");
   return subs.length > 0 ? subs[subs.length - 1].by : null;
+}
+
+async function currentContentHash(vaultPath: string, feature: string, type: DocumentType): Promise<string | null> {
+  try {
+    const manifest = await readManifest(vaultPath);
+    const abs = resolveDocPath(vaultPath, manifest, feature, type);
+    if (!abs) return null;
+    return hashContent(await fs.readFile(abs));
+  } catch {
+    return null;
+  }
 }
 
 async function toQueueItem(
@@ -74,8 +87,17 @@ export async function getPersonalQueue(
       const isOpen = item.status === "pending" || item.status === "in_review";
 
       if (requiredByType[type].includes(email) && isOpen) {
-        const mine = record.reviewers?.[email]?.status ?? "pending";
-        const alreadyActedThisRound = mine === "changes_requested" || (mine === "approved" && !item.stale);
+        const mineEntry = record.reviewers?.[email];
+        const mine = mineEntry?.status ?? "pending";
+        let alreadyActedThisRound = false;
+        if (mine === "approved") {
+          alreadyActedThisRound = !item.stale;
+        } else if (mine === "changes_requested") {
+          const currentHash = await currentContentHash(vaultPath, feature, type);
+          const isStaleRejection =
+            mineEntry?.content_hash != null && currentHash != null && mineEntry.content_hash !== currentHash;
+          alreadyActedThisRound = !isStaleRejection;
+        }
         if (!alreadyActedThisRound) reviewQueue.push(item);
       }
 

@@ -138,4 +138,32 @@ describe("getPersonalQueue", () => {
     expect(reviewQueue).toEqual([]);
     expect(mySubmissions).toEqual([]);
   });
+
+  it("returns a doc to the rejecting reviewer's queue once resubmitted with new content", async () => {
+    await setRequiredApprovers("spec", ["reviewer@o.c"]);
+    const v = await VaultManager.open(vaultPath);
+    await v.submitForReview("auth", "spec", "docs/a.md", "dev@o.c", "Dev");
+
+    // getApprovalStatus/getPersonalQueue always recompute the hash from the
+    // live file on disk, so the rejection must be recorded against the real
+    // content hash (not an arbitrary placeholder) for the freshness check to
+    // see "no mismatch yet" here and "mismatch" only after the resubmission below.
+    const originalHash = hashContent(await fs.readFile(path.join(projectRoot, "docs", "a.md")));
+    let rec = (await readApproval(vaultPath, "auth", "spec"))!;
+    rec = applyReviewerAction(rec, "reviewer@o.c", "start_review", "t1");
+    rec = applyReviewerAction(rec, "reviewer@o.c", "request_changes", "t2", originalHash, "needs work");
+    rec.status = deriveStatus(rec, ["reviewer@o.c"], originalHash);
+    await writeApproval(vaultPath, rec);
+
+    let { reviewQueue } = await getPersonalQueue(vaultPath, "reviewer@o.c");
+    expect(reviewQueue).toHaveLength(0); // status is "rejected" — not open, correctly excluded
+
+    // Developer fixes the doc and resubmits.
+    await fs.writeFile(path.join(projectRoot, "docs", "a.md"), "# A, fixed\n");
+    await v.submitForReview("auth", "spec", "docs/a.md", "dev@o.c", "Dev");
+
+    ;({ reviewQueue } = await getPersonalQueue(vaultPath, "reviewer@o.c"));
+    expect(reviewQueue).toHaveLength(1);
+    expect(reviewQueue[0].status).toBe("in_review");
+  });
 });

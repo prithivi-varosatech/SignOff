@@ -88,6 +88,17 @@ describe("deriveStatus", () => {
     const legacy = { document: "d", feature: "f", type: "spec", workflow: "spec", status: "pending", history: [] } as unknown as ApprovalRecord;
     expect(deriveStatus(legacy, ["a@o.c"], "h")).toBe("pending");
   });
+
+  it("a resubmission with new content clears a stale changes_requested rejection", () => {
+    const r = withReviewers({ "b@o.c": { status: "changes_requested", at: "t", content_hash: "old-hash" } });
+    expect(deriveStatus(r, ["b@o.c"], "old-hash")).toBe("rejected");
+    expect(deriveStatus(r, ["b@o.c"], "new-hash")).toBe("in_review");
+  });
+
+  it("a changes_requested entry with no recorded hash still blocks (fail closed)", () => {
+    const r = withReviewers({ "b@o.c": { status: "changes_requested", at: "t" } });
+    expect(deriveStatus(r, ["b@o.c"], "any-hash")).toBe("rejected");
+  });
 });
 
 function recWith(states: Record<string, "approved" | "changes_requested" | "in_review">, hash = "h"): ApprovalRecord {
