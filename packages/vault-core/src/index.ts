@@ -123,6 +123,10 @@ export {
   auditDirPath, auditRelPathFor, actorSlug,
 } from "./audit.js";
 
+// Personal queue (dashboard)
+export type { QueueItem } from "./types.js";
+export { getPersonalQueue } from "./queue.js";
+
 // Git identity
 export { resolveGitIdentity } from "./identity.js";
 

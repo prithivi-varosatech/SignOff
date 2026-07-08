@@ -91,3 +91,13 @@ export interface CheckApprovalResult {
   stale?: boolean;
   missing_diagram?: boolean;     // require_diagram is on and the doc has no diagram
 }
+
+export interface QueueItem {
+  feature: string;
+  type: DocumentType;
+  status: ApprovalStatus;
+  stale: boolean;
+  created_at: string | null;
+  first_reviewed_at: string | null;
+  last_activity_at: string | null;
+}
